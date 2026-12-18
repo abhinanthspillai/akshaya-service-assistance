@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -7,10 +8,16 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, CurrentUserSysAdmin, SessionDep
 from app.core.audit import log_audit
 from app.models.centre import AkshayaCentre
+from app.models.interaction import CentreVisitSlot
 from app.models.profile import CentreAdministrator
 from app.models.service import CentreSupportedService, Service
 from app.models.user import User
 from app.schemas.centre import AkshayaCentreCreate, AkshayaCentreResponse, AkshayaCentreUpdate
+from app.schemas.interaction import (
+    CentreVisitSlotCreate,
+    CentreVisitSlotResponse,
+    CentreVisitSlotUpdate,
+)
 from app.schemas.service import (
     CentreSupportedServiceCreate,
     CentreSupportedServiceResponse,
@@ -244,3 +251,112 @@ def remove_centre_service(
     )
     session.commit()
     return None
+
+
+@router.get("/{centre_id}/visit-slots", response_model=list[CentreVisitSlotResponse])
+def list_centre_visit_slots(
+    centre_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    slot_date: date | None = None,
+    available_only: bool = True,
+) -> Any:
+    centre = session.get(AkshayaCentre, centre_id)
+    if not centre:
+        raise HTTPException(status_code=404, detail="Centre not found")
+
+    stmt = select(CentreVisitSlot).where(CentreVisitSlot.centre_id == centre_id)
+    if slot_date is not None:
+        stmt = stmt.where(CentreVisitSlot.slot_date == slot_date)
+    if available_only:
+        stmt = stmt.where(
+            CentreVisitSlot.is_active.is_(True),
+            CentreVisitSlot.booked_count < CentreVisitSlot.capacity,
+        )
+    stmt = stmt.order_by(CentreVisitSlot.slot_date.asc(), CentreVisitSlot.start_time.asc())
+    return session.scalars(stmt).all()
+
+
+@router.post(
+    "/{centre_id}/visit-slots",
+    response_model=CentreVisitSlotResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_centre_visit_slot(
+    *,
+    centre_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    slot_in: CentreVisitSlotCreate,
+) -> Any:
+    _verify_centre_admin_or_sysadmin(session, current_user, centre_id)
+    centre = session.get(AkshayaCentre, centre_id)
+    if not centre:
+        raise HTTPException(status_code=404, detail="Centre not found")
+
+    slot = CentreVisitSlot(
+        centre_id=centre_id,
+        slot_date=slot_in.slot_date,
+        start_time=slot_in.start_time,
+        end_time=slot_in.end_time,
+        capacity=slot_in.capacity,
+        booked_count=0,
+        is_active=True,
+        created_by_id=current_user.id,
+    )
+    session.add(slot)
+    session.flush()
+    log_audit(
+        session,
+        actor_id=current_user.id,
+        action="create_visit_slot",
+        target_resource_type="CentreVisitSlot",
+        target_resource_id=str(slot.id),
+        details={
+            "centre_id": str(centre_id),
+            "slot_date": str(slot.slot_date),
+            "start_time": str(slot.start_time),
+            "end_time": str(slot.end_time),
+            "capacity": slot.capacity,
+        },
+    )
+    session.commit()
+    session.refresh(slot)
+    return slot
+
+
+@router.patch("/{centre_id}/visit-slots/{slot_id}", response_model=CentreVisitSlotResponse)
+def update_centre_visit_slot(
+    *,
+    centre_id: UUID,
+    slot_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    slot_in: CentreVisitSlotUpdate,
+) -> Any:
+    _verify_centre_admin_or_sysadmin(session, current_user, centre_id)
+    slot = session.get(CentreVisitSlot, slot_id)
+    if not slot or slot.centre_id != centre_id:
+        raise HTTPException(status_code=404, detail="Visit slot not found")
+
+    update_data = slot_in.model_dump(exclude_unset=True)
+    if "capacity" in update_data and update_data["capacity"] < slot.booked_count:
+        raise HTTPException(
+            status_code=409,
+            detail="Capacity cannot be reduced below current booked count",
+        )
+    for field, value in update_data.items():
+        setattr(slot, field, value)
+
+    session.add(slot)
+    log_audit(
+        session,
+        actor_id=current_user.id,
+        action="update_visit_slot",
+        target_resource_type="CentreVisitSlot",
+        target_resource_id=str(slot.id),
+        details=update_data,
+    )
+    session.commit()
+    session.refresh(slot)
+    return slot

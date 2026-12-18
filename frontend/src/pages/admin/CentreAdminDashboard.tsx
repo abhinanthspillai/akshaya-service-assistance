@@ -13,7 +13,32 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Avatar } from '../../components/ui/Avatar';
 import { AccountRequestsSection } from '../../components/admin/AccountRequestsSection';
 import { api } from '../../lib/api';
+import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
 import clsx from 'clsx';
+
+interface CentreAnalytics {
+  centre_id: string;
+  centre_name: string;
+  total_requests: number;
+  active_requests: number;
+  completed_requests: number;
+  cancelled_requests: number;
+  open_escalations: number;
+  avg_completion_hours: number | null;
+  status_counts: Record<string, number>;
+}
+
+interface VisitSlotItem {
+  id: string;
+  slot_date: string;
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  booked_count: number;
+  available_spots: number;
+  is_active: boolean;
+}
 
 interface EmployeeItem {
   user_id: string;
@@ -46,6 +71,13 @@ export function CentreAdminDashboard() {
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [escalationsCount, setEscalationsCount] = useState<number>(0);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
+  const [centreAnalytics, setCentreAnalytics] = useState<CentreAnalytics | null>(null);
+  const [visitSlots, setVisitSlots] = useState<VisitSlotItem[]>([]);
+  const [slotDate, setSlotDate] = useState('');
+  const [startTime, setStartTime] = useState('10:00');
+  const [endTime, setEndTime] = useState('11:00');
+  const [slotCapacity, setSlotCapacity] = useState(5);
+  const [slotMsg, setSlotMsg] = useState('');
 
   // Chart hover state
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
@@ -124,6 +156,19 @@ export function CentreAdminDashboard() {
         } catch {
           // ignore
         }
+        try {
+          const slotsRes = await api.get(`/centres/${cId}/visit-slots?available_only=false`);
+          setVisitSlots(slotsRes.data || []);
+        } catch {
+          setVisitSlots([]);
+        }
+      }
+
+      try {
+        const analyticsRes = await api.get('/analytics/centre');
+        setCentreAnalytics(analyticsRes.data);
+      } catch {
+        // ignore
       }
 
       // 2. Fetch employees for this centre
@@ -165,6 +210,36 @@ export function CentreAdminDashboard() {
     (statusCounts['READY_FOR_PROCESSING'] || 0) +
     (statusCounts['PROCESSING'] || 0);
   const newIntakeCount = (statusCounts['WAITING_FOR_CENTRE'] || 0) + (statusCounts['ACCEPTED'] || 0);
+
+  const handleCreateSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!centreInfo || !slotDate) return;
+    setSlotMsg('');
+    try {
+      await api.post(`/centres/${centreInfo.id}/visit-slots`, {
+        slot_date: slotDate,
+        start_time: `${startTime}:00`,
+        end_time: `${endTime}:00`,
+        capacity: Number(slotCapacity),
+      });
+      setSlotMsg('Visit slot created.');
+      fetchData();
+    } catch (err: any) {
+      setSlotMsg(err?.response?.data?.detail || 'Failed to create slot.');
+    }
+  };
+
+  const handleToggleSlot = async (slot: VisitSlotItem) => {
+    if (!centreInfo) return;
+    try {
+      await api.patch(`/centres/${centreInfo.id}/visit-slots/${slot.id}`, {
+        is_active: !slot.is_active,
+      });
+      fetchData();
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
@@ -527,7 +602,7 @@ export function CentreAdminDashboard() {
               ) : (
                 employees.slice(0, 5).map((emp) => {
                   const pct = Math.min(100, Math.round((emp.active_requests_count / (emp.max_active_requests || 10)) * 100));
-                  return (
+                return (
                     <div key={emp.user_id} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
@@ -577,6 +652,87 @@ export function CentreAdminDashboard() {
           title="Operator Onboarding Approvals (This Centre)"
           onUpdateBadge={(count) => setPendingApprovalsCount(count)}
         />
+      </div>
+
+      {/* Centre Analytics & Visit Slots */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {centreAnalytics && (
+          <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-mono-text">Centre Analytics</h3>
+              <span className="text-xs font-medium text-mono-muted">
+                Avg Completion: {centreAnalytics.avg_completion_hours !== null ? `${centreAnalytics.avg_completion_hours}h` : 'N/A'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
+                <div className="text-xl font-extrabold text-mono-text">{centreAnalytics.total_requests}</div>
+                <div className="text-[11px] text-mono-muted">Total</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div className="text-xl font-extrabold text-emerald-800">{centreAnalytics.completed_requests}</div>
+                <div className="text-[11px] text-emerald-700">Completed</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
+                <div className="text-xl font-extrabold text-rose-800">{centreAnalytics.cancelled_requests}</div>
+                <div className="text-[11px] text-rose-700">Cancelled</div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(centreAnalytics.status_counts).map(([st, count]) => (
+                <span key={st} className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColorClass(st)}`}>
+                  {formatStatus(st)}: {count}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-4">
+          <h3 className="text-lg font-bold text-mono-text">Visit Slots Management</h3>
+          <form onSubmit={handleCreateSlot} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+            <div>
+              <label className="block text-[11px] text-mono-muted mb-1">Date</label>
+              <input type="date" required value={slotDate} onChange={(e) => setSlotDate(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label className="block text-[11px] text-mono-muted mb-1">Start</label>
+              <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label className="block text-[11px] text-mono-muted mb-1">End</label>
+              <input type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label className="block text-[11px] text-mono-muted mb-1">Capacity</label>
+              <input type="number" min={1} max={500} required value={slotCapacity} onChange={(e) => setSlotCapacity(Number(e.target.value))} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+            </div>
+            <button type="submit" className="px-3 py-1.5 rounded-xl bg-mono-text text-mono-bg text-xs font-bold hover:opacity-90">
+              Add Slot
+            </button>
+          </form>
+          {slotMsg && <p className="text-xs text-mono-muted">{slotMsg}</p>}
+          <div className="max-h-40 overflow-y-auto divide-y divide-mono-border">
+            {visitSlots.length === 0 ? (
+              <p className="text-xs text-mono-muted py-3">No visit slots configured yet.</p>
+            ) : (
+              visitSlots.map((slot) => (
+                <div key={slot.id} className="py-2 flex items-center justify-between text-xs">
+                  <span>
+                    <strong>{slot.slot_date}</strong> · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)} ({slot.booked_count}/{slot.capacity} booked)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSlot(slot)}
+                    className={`px-2.5 py-1 rounded-full font-semibold border ${slot.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}
+                  >
+                    {slot.is_active ? 'Active' : 'Inactive'}
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Kiosk Summary Card */}

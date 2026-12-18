@@ -14,7 +14,30 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Avatar } from '../../components/ui/Avatar';
 import { AccountRequestsSection } from '../../components/admin/AccountRequestsSection';
 import { api } from '../../lib/api';
+import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
 import clsx from 'clsx';
+
+interface PlatformAnalytics {
+  total_centres: number;
+  active_centres: number;
+  total_requests: number;
+  open_escalations: number;
+  status_counts: Record<string, number>;
+  centres_summary: Array<{
+    centre_id: string;
+    centre_name: string;
+    district: string;
+    total_requests: number;
+    completed_requests: number;
+    active_requests: number;
+  }>;
+  top_services: Array<{
+    service_id: string;
+    service_name: string;
+    request_count: number;
+  }>;
+}
 
 interface AuditItem {
   id: string;
@@ -37,6 +60,7 @@ export function SysAdminDashboard() {
   const [openTicketsCount, setOpenTicketsCount] = useState<number>(0);
   const [recentAudits, setRecentAudits] = useState<AuditItem[]>([]);
   const [totalApplications, setTotalApplications] = useState<number>(0);
+  const [platformAnalytics, setPlatformAnalytics] = useState<PlatformAnalytics | null>(null);
 
   // Chart hover state
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
@@ -106,13 +130,19 @@ export function SysAdminDashboard() {
       // graceful fallback
     }
 
-    // 5. Fetch citizen requests count
+    // 5. Fetch platform analytics
     try {
-      const reqRes = await api.get('/requests/?limit=100');
-      const total = reqRes.data?.total || reqRes.data?.items?.length || 0;
-      setTotalApplications(total > 0 ? total : 3224);
+      const analyticsRes = await api.get<PlatformAnalytics>('/analytics/platform');
+      setPlatformAnalytics(analyticsRes.data);
+      setTotalApplications(analyticsRes.data.total_requests);
     } catch {
-      setTotalApplications(3224);
+      try {
+        const reqRes = await api.get('/requests/?limit=100');
+        const total = reqRes.data?.total || reqRes.data?.items?.length || 0;
+        setTotalApplications(total > 0 ? total : 0);
+      } catch {
+        setTotalApplications(0);
+      }
     }
   };
 
@@ -641,6 +671,64 @@ export function SysAdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Real-Time Platform Analytics */}
+      {platformAnalytics && (
+        <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-bold text-mono-text">Platform Analytics</h3>
+              <p className="text-xs text-mono-muted">
+                Live breakdown across {platformAnalytics.active_centres}/{platformAnalytics.total_centres} active centres · {platformAnalytics.open_escalations} open escalations
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(platformAnalytics.status_counts).map(([st, count]) => (
+              <span key={st} className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColorClass(st)}`}>
+                {formatStatus(st)}: {count}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">Top Requested Services</h4>
+              <div className="divide-y divide-mono-border">
+                {platformAnalytics.top_services.length === 0 ? (
+                  <p className="text-xs text-mono-muted py-2">No service requests yet.</p>
+                ) : (
+                  platformAnalytics.top_services.map((srv) => (
+                    <div key={srv.service_id} className="py-2 flex items-center justify-between text-xs">
+                      <span className="font-medium text-mono-text">{srv.service_name}</span>
+                      <span className="font-mono font-bold text-mono-text">{srv.request_count}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">Centre Performance</h4>
+              <div className="max-h-48 overflow-y-auto divide-y divide-mono-border">
+                {platformAnalytics.centres_summary.map((c) => (
+                  <div key={c.centre_id} className="py-2 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-semibold text-mono-text">{c.centre_name}</span>
+                      <span className="text-mono-muted ml-2">({c.district})</span>
+                    </div>
+                    <div className="flex gap-3 font-mono">
+                      <span>Active: {c.active_requests}</span>
+                      <span className="text-emerald-700">Done: {c.completed_requests}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

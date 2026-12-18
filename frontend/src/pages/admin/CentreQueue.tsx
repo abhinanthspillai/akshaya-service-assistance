@@ -12,6 +12,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
 import clsx from 'clsx';
 
 interface ServiceRequest {
@@ -322,9 +323,7 @@ export function CentreQueue() {
                         <span
                           className={clsx(
                             'inline-block px-2.5 py-1 rounded-full text-xs font-semibold border',
-                            badge.bg,
-                            badge.text,
-                            badge.border
+                            getStatusColorClass(req.status)
                           )}
                         >
                           {formatStatus(req.status)}

@@ -230,6 +230,14 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
         "POST",
         "/api/v1/requests/{request_id}/otp/resolve",
     ): "Staff route to resolve/mark relayed OTP as consumed or expired.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/interactions/book-slot",
+    ): "Citizen owner-only endpoint to book an available centre visit slot.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/interactions/{interaction_id}/postpone",
+    ): "Citizen owner-only endpoint to postpone a scheduled centre visit slot (auto-cancels on 3rd postponement).",
 }
 
 CROSS_CENTRE_COVERED_ROUTES = {

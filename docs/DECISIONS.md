@@ -50,3 +50,10 @@ To enable end-to-end evaluation of employee workflows prior to dedicated centre-
 - OTP requests do not introduce a new top-level request status; "Awaiting OTP" is modeled as a sub-state inside `PROCESSING`.
 - Security & Expiry: Stored code is never returned to the citizen, never logged, and cleared immediately upon resolution (`USED` or `FAILED`) or lazy expiry (5-minute TTL). After 3 consecutive `FAILED` attempts on a request, further OTP requests are blocked.
 
+## Expansion Stage 1 Decisions
+### Visit Slot Postponement & Cancellation (Interim Default)
+- Citizens can book an available centre visit slot when a request is in `INTERACTION_REQUIRED` (transitioning it to `INTERACTION_SCHEDULED`).
+- Citizens may postpone a scheduled visit slot up to 2 times (`postpone_count` 1 and 2).
+- On the **3rd postponement** (`postpone_count == 3`), per the interim default (baseline threshold of 3), the system automatically cancels the request (`CANCELLED`), releases the booked slot capacity, records `RequestHistory`, and sends an in-app notification to the citizen and assigned employee.
+
+

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.endpoints import (
+    analytics,
     audit,
     auth,
     centres,
@@ -28,6 +29,7 @@ api_router.include_router(requests.router, prefix="/requests", tags=["requests"]
 api_router.include_router(escalations.router, prefix="/escalations", tags=["escalations"])
 api_router.include_router(tickets.router, prefix="/tickets", tags=["tickets"])
 api_router.include_router(audit.router, prefix="/audit", tags=["audit"])
+api_router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
 # Convenience redirect/inclusion for /me/pending-otp as specified in spec
 api_router.add_api_route(

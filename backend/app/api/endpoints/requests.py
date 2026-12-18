@@ -21,7 +21,7 @@ from app.models.assignment import RequestAssignment, RequestHistory
 from app.models.centre import AkshayaCentre
 from app.models.document import DOCUMENT_REVIEW_DECISIONS, RequestDocument, RequestDocumentReview
 from app.models.enums import RequestAction
-from app.models.interaction import RequestInteraction
+from app.models.interaction import CentreVisitSlot, RequestInteraction
 from app.models.message import Conversation, RequestMessage
 from app.models.notification import Notification
 from app.models.otp import OtpRequest
@@ -43,7 +43,9 @@ from app.schemas.document import (
 )
 from app.schemas.history import RequestHistoryResponse
 from app.schemas.interaction import (
+    BookVisitSlotRequest,
     InteractionOutcomeRequest,
+    PostponeVisitSlotRequest,
     RequestInteractionResponse,
     RequireInteractionRequest,
     ScheduleInteractionRequest,
@@ -1228,6 +1230,158 @@ def record_interaction_outcome(
     outcome_action = RequestAction(f"interaction_{body.outcome.lower()}")
     _perform_transition(
         session, service_request, current_user, next_status, outcome_action, note=body.note
+    )
+    session.commit()
+    session.refresh(interaction)
+    return interaction
+
+
+@router.post("/{request_id}/interactions/book-slot", response_model=RequestInteractionResponse)
+def book_visit_slot(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: BookVisitSlotRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status != "INTERACTION_REQUIRED":
+        raise HTTPException(status_code=409, detail="Request must require interaction")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == body.interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status.in_(["REQUESTED", "MISSED"]),
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Schedulable interaction not found")
+
+    slot = session.get(CentreVisitSlot, body.slot_id)
+    if not slot or slot.centre_id != service_request.selected_centre_id:
+        raise HTTPException(status_code=404, detail="Visit slot not found for selected centre")
+    if not slot.is_active:
+        raise HTTPException(status_code=409, detail="Visit slot is inactive")
+    if slot.booked_count >= slot.capacity:
+        raise HTTPException(status_code=409, detail="Visit slot is full")
+
+    slot.booked_count += 1
+    interaction.slot_id = slot.id
+    interaction.status = "SCHEDULED"
+    interaction.scheduled_at = datetime.combine(slot.slot_date, slot.start_time, tzinfo=UTC)
+    interaction.scheduled_by_id = current_user.id
+
+    session.add(slot)
+    session.add(interaction)
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "INTERACTION_SCHEDULED",
+        RequestAction.INTERACTION_SCHEDULED,
+        note=f"Booked visit slot {slot.slot_date} {slot.start_time}-{slot.end_time}",
+        notification_event="interaction_scheduled",
+        notification_title="Visit slot booked",
+        notification_body=f"Your visit is scheduled for {slot.slot_date} at {slot.start_time}.",
+    )
+    session.commit()
+    session.refresh(interaction)
+    return interaction
+
+
+@router.post(
+    "/{request_id}/interactions/{interaction_id}/postpone",
+    response_model=RequestInteractionResponse,
+)
+def postpone_visit_slot(
+    *,
+    request_id: UUID,
+    interaction_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: PostponeVisitSlotRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status != "INTERACTION_SCHEDULED":
+        raise HTTPException(status_code=409, detail="Request must have a scheduled interaction")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status == "SCHEDULED",
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Scheduled interaction not found")
+
+    # Release old slot if attached
+    if interaction.slot_id is not None:
+        old_slot = session.get(CentreVisitSlot, interaction.slot_id)
+        if old_slot and old_slot.booked_count > 0:
+            old_slot.booked_count -= 1
+            session.add(old_slot)
+
+    interaction.postpone_count += 1
+
+    # Interim default (Section 19 / DECISIONS.md): 3rd postponement cancels the request
+    if interaction.postpone_count >= 3:
+        interaction.status = "CANCELLED"
+        interaction.slot_id = None
+        interaction.outcome_note = body.reason or "Automatically cancelled after 3rd postponement"
+        session.add(interaction)
+        _perform_transition(
+            session,
+            service_request,
+            current_user,
+            "CANCELLED",
+            RequestAction.CANCEL,
+            note=interaction.outcome_note,
+            notification_event="request_cancelled",
+            notification_title="Request cancelled after 3rd postponement",
+            notification_body="Your request was cancelled automatically after postponing the visit 3 times.",
+        )
+        session.commit()
+        session.refresh(interaction)
+        return interaction
+
+    if body.new_slot_id is None:
+        raise HTTPException(status_code=422, detail="new_slot_id is required to postpone")
+
+    new_slot = session.get(CentreVisitSlot, body.new_slot_id)
+    if not new_slot or new_slot.centre_id != service_request.selected_centre_id:
+        raise HTTPException(status_code=404, detail="New visit slot not found for selected centre")
+    if not new_slot.is_active:
+        raise HTTPException(status_code=409, detail="New visit slot is inactive")
+    if new_slot.booked_count >= new_slot.capacity:
+        raise HTTPException(status_code=409, detail="New visit slot is full")
+
+    new_slot.booked_count += 1
+    interaction.slot_id = new_slot.id
+    interaction.scheduled_at = datetime.combine(
+        new_slot.slot_date, new_slot.start_time, tzinfo=UTC
+    )
+    session.add(new_slot)
+    session.add(interaction)
+    session.add(
+        RequestHistory(
+            request_id=service_request.id,
+            actor_id=current_user.id,
+            action=RequestAction.INTERACTION_RESCHEDULED.value,
+            from_status=service_request.status,
+            to_status=service_request.status,
+            note=body.reason
+            or f"Postponed visit (#{interaction.postpone_count}) to {new_slot.slot_date} {new_slot.start_time}",
+        )
     )
     session.commit()
     session.refresh(interaction)

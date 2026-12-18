@@ -4,7 +4,7 @@ from app.models.centre import AkshayaCentre
 from app.models.document import RequestDocument, RequestDocumentReview
 from app.models.enums import RequestAction
 from app.models.escalation import Escalation
-from app.models.interaction import RequestInteraction
+from app.models.interaction import CentreVisitSlot, RequestInteraction
 from app.models.message import Conversation, RequestMessage
 from app.models.notification import Notification
 from app.models.otp import OTP_REQUEST_STATUS_VALUES, OtpRequest
@@ -39,6 +39,7 @@ __all__ = [
     "RequestAction",
     "RequestDocument",
     "RequestDocumentReview",
+    "CentreVisitSlot",
     "RequestInteraction",
     "Conversation",
     "RequestMessage",
