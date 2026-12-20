@@ -3,8 +3,9 @@ import { ReactNode, useState, useEffect } from 'react';
 import { Avatar } from '../ui/Avatar';
 import { ChatSidebar } from './ChatSidebar';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FileText, LogOut, FileSearch, Bell, LifeBuoy, Menu, X, Building2, Layers, ShieldCheck, Users, Inbox, AlertTriangle, FileCheck } from 'lucide-react';
+import { LayoutDashboard, FileText, LogOut, FileSearch, Bell, LifeBuoy, Menu, X, Building2, Layers, ShieldCheck, Users, Inbox, AlertTriangle, FileCheck, Globe } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../../lib/api';
 
@@ -12,6 +13,7 @@ import { CitizenOtpModal, PendingOtpData } from '../citizen/CitizenOtpModal';
 
 export function AppLayout({ children }: { children: ReactNode }) {
  const { user, logout } = useAuth();
+ const { lang, toggleLang, t } = useLanguage();
  const navigate = useNavigate();
  const location = useLocation();
  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -99,37 +101,37 @@ export function AppLayout({ children }: { children: ReactNode }) {
  let navItems: Array<{ name: string; path: string; icon: React.ElementType }> = [];
  if (user?.role === 'citizen') {
  navItems = [
- { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
- { name: 'My Requests', path: '/requests', icon: FileText },
- { name: 'Services', path: '/services', icon: FileSearch },
- { name: 'Schemes', path: '/schemes', icon: Layers },
- { name: 'Family & Vault', path: '/vault', icon: Users },
- { name: 'Notifications', path: '/notifications', icon: Bell },
- { name: 'Help & Support', path: '/support', icon: LifeBuoy },
+ { name: t('nav.dashboard'), path: '/dashboard', icon: LayoutDashboard },
+ { name: t('nav.myRequests'), path: '/requests', icon: FileText },
+ { name: t('nav.services'), path: '/services', icon: FileSearch },
+ { name: t('nav.schemes'), path: '/schemes', icon: Layers },
+ { name: t('nav.familyVault'), path: '/vault', icon: Users },
+ { name: t('nav.notifications'), path: '/notifications', icon: Bell },
+ { name: t('nav.support'), path: '/support', icon: LifeBuoy },
  ];
  } else if (user?.role === 'centre_employee') {
  navItems = [
- { name: 'Dashboard', path: '/queue', icon: LayoutDashboard },
- { name: 'Requests', path: '/employee/requests', icon: FileText },
- { name: 'Notifications', path: '/notifications', icon: Bell },
- { name: 'Help & Support', path: '/support', icon: LifeBuoy },
+ { name: t('nav.dashboard'), path: '/queue', icon: LayoutDashboard },
+ { name: t('nav.requests'), path: '/employee/requests', icon: FileText },
+ { name: t('nav.notifications'), path: '/notifications', icon: Bell },
+ { name: t('nav.support'), path: '/support', icon: LifeBuoy },
  ];
  } else if (user?.role === 'centre_administrator') {
  navItems = [
- { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
- { name: 'Work Queue', path: '/admin/queue', icon: Inbox },
- { name: 'Employees', path: '/admin/employees', icon: Users },
- { name: 'Escalations', path: '/admin/escalations', icon: AlertTriangle },
- { name: 'Support Tickets', path: '/admin/support', icon: LifeBuoy },
+ { name: t('nav.dashboard'), path: '/admin/dashboard', icon: LayoutDashboard },
+ { name: t('nav.queue'), path: '/admin/queue', icon: Inbox },
+ { name: t('nav.employees'), path: '/admin/employees', icon: Users },
+ { name: t('nav.escalations'), path: '/admin/escalations', icon: AlertTriangle },
+ { name: t('nav.supportTickets'), path: '/admin/support', icon: LifeBuoy },
  ];
  } else if (user?.role === 'system_administrator') {
  navItems = [
- { name: 'Dashboard', path: '/sysadmin/dashboard', icon: LayoutDashboard },
- { name: 'Centres & Staff', path: '/sysadmin/centres', icon: Building2 },
- { name: 'Service Catalogue', path: '/sysadmin/services', icon: Layers },
- { name: 'Schemes & Rules', path: '/sysadmin/schemes', icon: FileCheck },
- { name: 'Support Tickets', path: '/sysadmin/support', icon: LifeBuoy },
- { name: 'Audit Logs', path: '/sysadmin/audit', icon: ShieldCheck },
+ { name: t('nav.dashboard'), path: '/sysadmin/dashboard', icon: LayoutDashboard },
+ { name: t('nav.centres'), path: '/sysadmin/centres', icon: Building2 },
+ { name: t('nav.serviceCatalogue'), path: '/sysadmin/services', icon: Layers },
+ { name: t('nav.schemesRules'), path: '/sysadmin/schemes', icon: FileCheck },
+ { name: t('nav.supportTickets'), path: '/sysadmin/support', icon: LifeBuoy },
+ { name: t('nav.auditLogs'), path: '/sysadmin/audit', icon: ShieldCheck },
  ];
  }
 
@@ -225,11 +227,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
  </div>
  </button>
  <button
+ onClick={toggleLang}
+ className="w-full flex items-center gap-3 px-3 py-2 mb-2 rounded-lg text-sm font-semibold text-mono-text hover:bg-mono-surface transition-colors border border-mono-border"
+ aria-label="Toggle language"
+ >
+ <Globe size={18} />
+ <span>{lang === 'en' ? 'മലയാളം (ML)' : 'English (EN)'}</span>
+ </button>
+ <button
  onClick={handleLogout}
  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold text-mono-text hover:bg-mono-surface transition-colors"
  >
  <LogOut size={20} strokeWidth={2.5} />
- Logout
+ {t('nav.logout')}
  </button>
  </div>
  </div>
