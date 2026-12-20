@@ -78,6 +78,20 @@ export function CentreAdminDashboard() {
   const [endTime, setEndTime] = useState('17:00');
   const [slotLengthMinutes, setSlotLengthMinutes] = useState(15);
   const [slotMsg, setSlotMsg] = useState('');
+  const [scorecard, setScorecard] = useState<{
+    has_enough_data: boolean;
+    total_completed: number;
+    average_rating: number | null;
+    avg_completion_hours: number | null;
+    on_time_rate: number | null;
+    staff_metrics: Array<{
+      employee_id: string;
+      full_name: string;
+      completed_count: number;
+      average_rating: number | null;
+      avg_completion_hours: number | null;
+    }> | null;
+  } | null>(null);
 
   // Chart hover state
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
@@ -155,6 +169,12 @@ export function CentreAdminDashboard() {
           setCentreInfo(cRes.data);
         } catch {
           // ignore
+        }
+        try {
+          const scRes = await api.get(`/centres/${cId}/scorecard`);
+          setScorecard(scRes.data);
+        } catch {
+          setScorecard(null);
         }
         try {
           const settingsRes = await api.get(`/centres/${cId}/slot-settings`);
@@ -731,6 +751,49 @@ export function CentreAdminDashboard() {
           </form>
         </div>
       </div>
+
+      {/* Centre Scorecard (with Manager-only Staff Figures) */}
+      {scorecard && (
+        <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-mono-text">{tVisit('scorecard.title')}</h3>
+            <span className="text-xs text-mono-muted">Completed: {scorecard.total_completed}</span>
+          </div>
+          {!scorecard.has_enough_data ? (
+            <p className="text-sm text-mono-muted">{tVisit('scorecard.notEnoughData')}</p>
+          ) : (
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
+                <div className="text-xl font-extrabold">{scorecard.average_rating ?? 'N/A'}</div>
+                <div className="text-[11px] text-mono-muted">Avg Rating</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
+                <div className="text-xl font-extrabold">{scorecard.avg_completion_hours !== null ? `${scorecard.avg_completion_hours}h` : 'N/A'}</div>
+                <div className="text-[11px] text-mono-muted">Avg Completion</div>
+              </div>
+              <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
+                <div className="text-xl font-extrabold">{scorecard.on_time_rate !== null ? `${scorecard.on_time_rate}%` : 'N/A'}</div>
+                <div className="text-[11px] text-mono-muted">On-Time Rate</div>
+              </div>
+            </div>
+          )}
+          {scorecard.staff_metrics && scorecard.staff_metrics.length > 0 && (
+            <div className="pt-2 border-t border-mono-border">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">Staff Performance (Manager Only)</h4>
+              <div className="divide-y divide-mono-border text-xs">
+                {scorecard.staff_metrics.map((sm) => (
+                  <div key={sm.employee_id} className="py-2 flex items-center justify-between">
+                    <span className="font-semibold text-mono-text">{sm.full_name}</span>
+                    <span className="font-mono text-mono-muted">
+                      Done: {sm.completed_count} · Rating: {sm.average_rating ?? '—'} · Avg: {sm.avg_completion_hours !== null ? `${sm.avg_completion_hours}h` : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Kiosk Summary Card */}
       {centreInfo && (

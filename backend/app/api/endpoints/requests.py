@@ -25,6 +25,7 @@ from app.core.config import get_settings
 from app.models.assignment import RequestAssignment, RequestHistory
 from app.models.centre import AkshayaCentre
 from app.models.document import DOCUMENT_REVIEW_DECISIONS, RequestDocument, RequestDocumentReview
+from app.models.engagement import RequestRating
 from app.models.enums import RequestAction
 from app.models.interaction import CentreSlotSettings, CentreVisitSlot, RequestInteraction
 from app.models.message import Conversation, RequestMessage
@@ -43,6 +44,7 @@ from app.models.service import (
 from app.models.user import User
 from app.models.vault import FamilyMember, VaultDocument
 from app.models.verification import CertificateVerification
+from app.schemas.engagement import RequestRatingCreate, RequestRatingResponse
 from app.schemas.vault import AttachFromVaultRequest
 from app.schemas.document import (
     RequestDocumentResponse,
@@ -3402,6 +3404,70 @@ def download_completed_certificate(
         media_type=output.content_type or "application/octet-stream",
         filename=output.original_filename or "certificate.pdf",
     )
+
+
+@router.post(
+    "/{request_id}/rating",
+    response_model=RequestRatingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_request_rating(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: RequestRatingCreate,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status not in {"COMPLETED", "CLOSED"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Only completed or closed requests can be rated",
+        )
+    if not service_request.selected_centre_id:
+        raise HTTPException(status_code=409, detail="Request has no selected centre")
+
+    existing = session.scalar(
+        select(RequestRating).where(RequestRating.request_id == request_id)
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="Request has already been rated")
+
+    assignment = session.scalar(
+        select(RequestAssignment)
+        .where(RequestAssignment.request_id == request_id)
+        .order_by(RequestAssignment.assigned_at.desc())
+        .limit(1)
+    )
+    rating_row = RequestRating(
+        request_id=request_id,
+        citizen_id=current_user.id,
+        centre_id=service_request.selected_centre_id,
+        employee_id=assignment.employee_id if assignment else None,
+        rating=body.rating,
+        comment=body.comment.strip() if body.comment else None,
+    )
+    session.add(rating_row)
+    session.commit()
+    session.refresh(rating_row)
+    return rating_row
+
+
+@router.get("/{request_id}/rating", response_model=RequestRatingResponse | None)
+def get_request_rating(
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    _verify_request_access(current_user, service_request, session)
+    return session.scalar(select(RequestRating).where(RequestRating.request_id == request_id))
 
 
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)

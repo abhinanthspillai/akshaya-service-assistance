@@ -123,6 +123,9 @@ export function RequestDetail() {
  const [otpState, setOtpState] = useState<{ id: string; status: string; expires_at: string } | null>(null);
  const [newMessage, setNewMessage] = useState('');
  const [postponeReasons, setPostponeReasons] = useState<Record<string, string>>({});
+ const [ratingData, setRatingData] = useState<{ rating: number; comment: string | null } | null>(null);
+ const [ratingInput, setRatingInput] = useState(5);
+ const [ratingComment, setRatingComment] = useState('');
  const [preValidation, setPreValidation] = useState<PreValidationResult | null>(null);
  const [centres, setCentres] = useState<Array<{ id: string; name: string; district: string }>>([]);
  const [isLoading, setIsLoading] = useState(true);
@@ -198,6 +201,15 @@ export function RequestDetail() {
      }
      if (paymentsRes.status === 'fulfilled') {
        setPayments(paymentsRes.value.data || []);
+     }
+
+     if (currentReq.status === 'COMPLETED' || currentReq.status === 'CLOSED') {
+       try {
+         const rRes = await api.get(`/requests/${currentReq.id}/rating`);
+         setRatingData(rRes.data || null);
+       } catch {
+         setRatingData(null);
+       }
      }
 
      if (currentReq.status === 'DRAFT' || currentReq.status === 'CORRECTION_REQUIRED') {
@@ -908,6 +920,56 @@ export function RequestDetail() {
  </div>
  ))}
  </div>
+ )}
+ </div>
+ )}
+
+ {(request.status === 'COMPLETED' || request.status === 'CLOSED') && (
+ <div className="p-8 border-t border-mono-muted/20">
+ <h2 className="text-lg font-semibold text-indigo-950 mb-3">{tVisit('rating.title')}</h2>
+ {ratingData ? (
+ <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-sm space-y-1">
+ <div className="font-bold text-emerald-800">Rated: {ratingData.rating} / 5</div>
+ {ratingData.comment && <div className="text-mono-text">{ratingData.comment}</div>}
+ </div>
+ ) : (
+ <form
+ onSubmit={async (e) => {
+ e.preventDefault();
+ try {
+ const res = await api.post(`/requests/${request.id}/rating`, {
+ rating: ratingInput,
+ comment: ratingComment || null,
+ });
+ setRatingData(res.data);
+ } catch (err: any) {
+ setError(err?.response?.data?.detail || 'Failed to submit rating.');
+ }
+ }}
+ className="space-y-3 max-w-md"
+ >
+ <div className="flex items-center gap-2">
+ <label className="text-xs font-medium text-mono-muted">Rating (1–5):</label>
+ <select
+ value={ratingInput}
+ onChange={(e) => setRatingInput(Number(e.target.value))}
+ className="rounded-xl border border-mono-border px-3 py-1.5 text-sm bg-white"
+ >
+ {[5, 4, 3, 2, 1].map((n) => (
+ <option key={n} value={n}>{n} Stars</option>
+ ))}
+ </select>
+ </div>
+ <textarea
+ placeholder="Optional feedback..."
+ value={ratingComment}
+ onChange={(e) => setRatingComment(e.target.value)}
+ className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm"
+ />
+ <button type="submit" className="px-4 py-2 rounded-xl bg-mono-text text-mono-bg text-xs font-bold">
+ {tVisit('rating.submit')}
+ </button>
+ </form>
  )}
  </div>
  )}

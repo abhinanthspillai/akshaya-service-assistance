@@ -254,6 +254,14 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
         "GET",
         "/api/v1/requests/{request_id}/output/certificate",
     ): "Authorized participant endpoint to download the completed certificate file.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/rating",
+    ): "Citizen owner-only endpoint to submit one rating per completed/closed request.",
+    (
+        "GET",
+        "/api/v1/requests/{request_id}/rating",
+    ): "Authorized participant endpoint to view the rating for a request.",
 }
 
 CROSS_CENTRE_COVERED_ROUTES = {
