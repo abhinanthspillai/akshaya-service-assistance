@@ -1,4 +1,5 @@
 from datetime import date, datetime, time
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -44,6 +45,12 @@ class BookVisitSlotRequest(BaseModel):
 
 
 class PostponeVisitSlotRequest(BaseModel):
+    new_slot_id: UUID | None = None
+    reason: str | None = None
+
+
+class ManagerInteractionDecisionRequest(BaseModel):
+    decision: Literal["RESCHEDULE", "CANCEL"]
     new_slot_id: UUID | None = None
     reason: str | None = None
 

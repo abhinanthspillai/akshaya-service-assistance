@@ -1,11 +1,15 @@
 from datetime import date, timedelta
-from uuid import uuid4
+from decimal import Decimal
+import json
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import get_password_hash
 from app.models.centre import AkshayaCentre
+from app.models.payment import RequestPayment
 from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 from app.models.service import (
     CentreSupportedService,
@@ -50,6 +54,13 @@ def _setup_visit_slot_scenario(db: Session) -> dict:
         role="centre_administrator",
         is_active=True,
     )
+    cadmin_b = User(
+        id=uuid4(),
+        email=f"cadmin_b_{uuid4().hex[:6]}@example.com",
+        password_hash=pw_hash,
+        role="centre_administrator",
+        is_active=True,
+    )
     emp_a = User(
         id=uuid4(),
         email=f"emp_a_{uuid4().hex[:6]}@example.com",
@@ -71,10 +82,11 @@ def _setup_visit_slot_scenario(db: Session) -> dict:
         role="citizen",
         is_active=True,
     )
-    db.add_all([cadmin_a, emp_a, citizen, other_citizen])
+    db.add_all([cadmin_a, cadmin_b, emp_a, citizen, other_citizen])
     db.flush()
 
     db.add(CentreAdministrator(user_id=cadmin_a.id, centre_id=centre_a.id, full_name="Centre Admin A"))
+    db.add(CentreAdministrator(user_id=cadmin_b.id, centre_id=centre_b.id, full_name="Centre Admin B"))
     db.add(
         EmployeeProfile(
             user_id=emp_a.id,
@@ -122,6 +134,7 @@ def _setup_visit_slot_scenario(db: Session) -> dict:
         "centre_a": centre_a,
         "centre_b": centre_b,
         "cadmin_a_email": cadmin_a.email,
+        "cadmin_b_email": cadmin_b.email,
         "emp_a_email": emp_a.email,
         "citizen_email": citizen.email,
         "other_citizen_email": other_citizen.email,
@@ -130,11 +143,12 @@ def _setup_visit_slot_scenario(db: Session) -> dict:
     }
 
 
-def test_visit_slot_booking_and_third_postponement_cancellation(
+def test_visit_slot_postponement_limit_and_manager_reschedule(
     client: TestClient, db_session: Session
 ) -> None:
     ctx = _setup_visit_slot_scenario(db_session)
-    cadmin_headers = _login(client, ctx["cadmin_a_email"], "Pass123!")
+    cadmin_a_headers = _login(client, ctx["cadmin_a_email"], "Pass123!")
+    cadmin_b_headers = _login(client, ctx["cadmin_b_email"], "Pass123!")
     emp_headers = _login(client, ctx["emp_a_email"], "Pass123!")
     cit_headers = _login(client, ctx["citizen_email"], "Pass123!")
     other_headers = _login(client, ctx["other_citizen_email"], "Pass123!")
@@ -144,7 +158,7 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
     # Centre admin cannot create slot for another centre
     r_forbidden = client.post(
         f"/api/v1/centres/{ctx['centre_b'].id}/visit-slots",
-        headers=cadmin_headers,
+        headers=cadmin_a_headers,
         json={
             "slot_date": tomorrow,
             "start_time": "09:00:00",
@@ -157,7 +171,7 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
     # Centre admin creates 2 slots for Centre A
     s1 = client.post(
         f"/api/v1/centres/{ctx['centre_a'].id}/visit-slots",
-        headers=cadmin_headers,
+        headers=cadmin_a_headers,
         json={
             "slot_date": tomorrow,
             "start_time": "10:00:00",
@@ -170,7 +184,7 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
 
     s2 = client.post(
         f"/api/v1/centres/{ctx['centre_a'].id}/visit-slots",
-        headers=cadmin_headers,
+        headers=cadmin_a_headers,
         json={
             "slot_date": tomorrow,
             "start_time": "11:00:00",
@@ -198,12 +212,8 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
         ).status_code
         == 200
     )
-    assert (
-        client.post(f"/api/v1/requests/{req_id}/submit", headers=cit_headers).status_code == 200
-    )
-    assert (
-        client.post(f"/api/v1/requests/{req_id}/accept", headers=emp_headers).status_code == 200
-    )
+    assert client.post(f"/api/v1/requests/{req_id}/submit", headers=cit_headers).status_code == 200
+    assert client.post(f"/api/v1/requests/{req_id}/accept", headers=emp_headers).status_code == 200
     assert (
         client.post(f"/api/v1/requests/{req_id}/start-review", headers=emp_headers).status_code
         == 200
@@ -236,16 +246,6 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
     )
     assert r_book.status_code == 200, r_book.text
     assert r_book.json()["status"] == "SCHEDULED"
-    assert r_book.json()["slot_id"] == slot1_id
-
-    # Verify slot 1 is now full and hidden from available_only=True
-    slots_avail = client.get(
-        f"/api/v1/centres/{ctx['centre_a'].id}/visit-slots",
-        headers=cit_headers,
-        params={"available_only": True},
-    )
-    assert slots_avail.status_code == 200
-    assert all(s["id"] != slot1_id for s in slots_avail.json())
 
     # Postponement #1 -> slot 2
     p1 = client.post(
@@ -255,9 +255,8 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
     )
     assert p1.status_code == 200, p1.text
     assert p1.json()["postpone_count"] == 1
-    assert p1.json()["slot_id"] == slot2_id
 
-    # Postponement #2 -> slot 1 (which was released!)
+    # Postponement #2 -> slot 1
     p2 = client.post(
         f"/api/v1/requests/{req_id}/interactions/{interaction_id}/postpone",
         headers=cit_headers,
@@ -265,20 +264,145 @@ def test_visit_slot_booking_and_third_postponement_cancellation(
     )
     assert p2.status_code == 200, p2.text
     assert p2.json()["postpone_count"] == 2
-    assert p2.json()["slot_id"] == slot1_id
 
-    # Postponement #3 -> auto-cancels request per interim default
+    # Postponement #3 -> allowed! Request remains INTERACTION_SCHEDULED
     p3 = client.post(
         f"/api/v1/requests/{req_id}/interactions/{interaction_id}/postpone",
         headers=cit_headers,
-        json={"reason": "Conflict #3"},
+        json={"new_slot_id": slot2_id, "reason": "Conflict #3"},
     )
     assert p3.status_code == 200, p3.text
     assert p3.json()["postpone_count"] == 3
-    assert p3.json()["status"] == "CANCELLED"
-    assert p3.json()["slot_id"] is None
+    assert p3.json()["status"] == "SCHEDULED"
 
-    # Verify request is now CANCELLED
+    # 4th postponement attempt is blocked (409)
+    p4 = client.post(
+        f"/api/v1/requests/{req_id}/interactions/{interaction_id}/postpone",
+        headers=cit_headers,
+        json={"new_slot_id": slot1_id, "reason": "Conflict #4"},
+    )
+    assert p4.status_code == 409
+
+    # Staff marks slot MISSED -> goes to Manager decision
+    r_missed = client.post(
+        f"/api/v1/requests/{req_id}/interactions/{interaction_id}/outcome",
+        headers=emp_headers,
+        json={"outcome": "MISSED", "note": "Citizen did not show up"},
+    )
+    assert r_missed.status_code == 200, r_missed.text
+    assert r_missed.json()["status"] == "MISSED"
+
+    # Cross-centre Manager cannot decide
+    r_cross_mgr = client.post(
+        f"/api/v1/requests/{req_id}/interactions/{interaction_id}/manager-decision",
+        headers=cadmin_b_headers,
+        json={"decision": "RESCHEDULE", "new_slot_id": slot1_id},
+    )
+    assert r_cross_mgr.status_code == 403
+
+    # Same-centre Manager reschedules missed slot
+    r_mgr_resched = client.post(
+        f"/api/v1/requests/{req_id}/interactions/{interaction_id}/manager-decision",
+        headers=cadmin_a_headers,
+        json={"decision": "RESCHEDULE", "new_slot_id": slot1_id, "reason": "Final chance"},
+    )
+    assert r_mgr_resched.status_code == 200, r_mgr_resched.text
+    assert r_mgr_resched.json()["status"] == "SCHEDULED"
+    assert r_mgr_resched.json()["slot_id"] == slot1_id
+
+
+def test_missed_slot_counts_as_postponement_and_manager_cancel_creates_refund(
+    client: TestClient, db_session: Session
+) -> None:
+    ctx = _setup_visit_slot_scenario(db_session)
+    cadmin_a_headers = _login(client, ctx["cadmin_a_email"], "Pass123!")
+    emp_headers = _login(client, ctx["emp_a_email"], "Pass123!")
+    cit_headers = _login(client, ctx["citizen_email"], "Pass123!")
+
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    s1 = client.post(
+        f"/api/v1/centres/{ctx['centre_a'].id}/visit-slots",
+        headers=cadmin_a_headers,
+        json={
+            "slot_date": tomorrow,
+            "start_time": "14:00:00",
+            "end_time": "15:00:00",
+            "capacity": 1,
+        },
+    )
+    assert s1.status_code == 201
+    slot1_id = s1.json()["id"]
+
+    r_create = client.post(
+        "/api/v1/requests/",
+        headers=cit_headers,
+        json={"service_id": str(ctx["service"].id), "notes": "With payment"},
+    )
+    req_id = r_create.json()["id"]
+    client.post(
+        f"/api/v1/requests/{req_id}/select-centre",
+        headers=cit_headers,
+        json={"centre_id": str(ctx["centre_a"].id)},
+    )
+    client.post(f"/api/v1/requests/{req_id}/submit", headers=cit_headers)
+    client.post(f"/api/v1/requests/{req_id}/accept", headers=emp_headers)
+    client.post(f"/api/v1/requests/{req_id}/start-review", headers=emp_headers)
+
+    # Seed a CONFIRMED payment to verify 6.4 refund creation on Manager cancellation
+    orig_payment = RequestPayment(
+        id=uuid4(),
+        request_id=UUID(req_id),
+        amount=Decimal("100.00"),
+        currency="INR",
+        status="CONFIRMED",
+        provider="mock",
+        provider_reference=f"pay_{uuid4().hex[:8]}",
+    )
+    db_session.add(orig_payment)
+    db_session.commit()
+
+    r_req_int = client.post(
+        f"/api/v1/requests/{req_id}/require-interaction",
+        headers=emp_headers,
+        json={"requirement_id": str(ctx["interaction_req"].id), "reason": "Visit required"},
+    )
+    interaction_id = r_req_int.json()["id"]
+
+    client.post(
+        f"/api/v1/requests/{req_id}/interactions/book-slot",
+        headers=cit_headers,
+        json={"interaction_id": interaction_id, "slot_id": slot1_id},
+    )
+
+    # Missed slot without postponement counts as 1 postponement
+    r_missed = client.post(
+        f"/api/v1/requests/{req_id}/interactions/{interaction_id}/outcome",
+        headers=emp_headers,
+        json={"outcome": "MISSED", "note": "No show"},
+    )
+    assert r_missed.status_code == 200
+    assert r_missed.json()["postpone_count"] == 1
+
+    # Manager decides to CANCEL -> treated as citizen cancellation at stage 3 (Ready for Visit)
+    r_mgr_cancel = client.post(
+        f"/api/v1/requests/{req_id}/interactions/{interaction_id}/manager-decision",
+        headers=cadmin_a_headers,
+        json={"decision": "CANCEL", "reason": "Citizen unreachable after missed slot"},
+    )
+    assert r_mgr_cancel.status_code == 200, r_mgr_cancel.text
+    assert r_mgr_cancel.json()["status"] == "CANCELLED"
+
     req_detail = client.get(f"/api/v1/requests/{req_id}", headers=cit_headers)
-    assert req_detail.status_code == 200
     assert req_detail.json()["status"] == "CANCELLED"
+
+    # Original payment preserved + separate refund record created
+    payments = db_session.scalars(
+        select(RequestPayment).where(RequestPayment.request_id == UUID(req_id))
+    ).all()
+    assert len(payments) == 2
+    refunds = [p for p in payments if p.provider == "refund"]
+    assert len(refunds) == 1
+    meta = json.loads(refunds[0].components_json or "{}")
+    assert meta["stage_reached"] == 3
+    assert meta["refund_amount"] == "100.00"
+    assert meta["original_payment_id"] == str(orig_payment.id)

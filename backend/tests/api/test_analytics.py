@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import get_password_hash
 from app.models.centre import AkshayaCentre
-from app.models.profile import CentreAdministrator, CitizenProfile
+from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 from app.models.request import ServiceRequest
 from app.models.service import Service
 from app.models.user import User
@@ -62,11 +62,28 @@ def test_centre_and_platform_analytics_permissions_and_counts(
         role="citizen",
         is_active=True,
     )
-    db_session.add_all([cadmin_a, sysadmin, citizen])
+    emp_a = User(
+        id=uuid4(),
+        email=f"emp_{uuid4().hex[:6]}@example.com",
+        password_hash=pw_hash,
+        role="centre_employee",
+        is_active=True,
+    )
+    db_session.add_all([cadmin_a, sysadmin, citizen, emp_a])
     db_session.flush()
 
     db_session.add(
         CentreAdministrator(user_id=cadmin_a.id, centre_id=centre_a.id, full_name="Admin A")
+    )
+    db_session.add(
+        EmployeeProfile(
+            user_id=emp_a.id,
+            centre_id=centre_a.id,
+            full_name="Emp A",
+            approval_status="APPROVED",
+            is_available=True,
+            max_active_requests=10,
+        )
     )
     db_session.add(CitizenProfile(user_id=citizen.id, full_name="Cit"))
 
@@ -117,10 +134,13 @@ def test_centre_and_platform_analytics_permissions_and_counts(
     cadmin_headers = _login(client, cadmin_a.email, "Pass123!")
     sysadmin_headers = _login(client, sysadmin.email, "Pass123!")
     cit_headers = _login(client, citizen.email, "Pass123!")
+    emp_headers = _login(client, emp_a.email, "Pass123!")
 
-    # Citizen cannot access analytics
+    # Citizen and centre_employee cannot access analytics
     assert client.get("/api/v1/analytics/centre", headers=cit_headers).status_code == 403
     assert client.get("/api/v1/analytics/platform", headers=cit_headers).status_code == 403
+    assert client.get("/api/v1/analytics/centre", headers=emp_headers).status_code == 403
+    assert client.get("/api/v1/analytics/platform", headers=emp_headers).status_code == 403
 
     # Centre admin cannot access platform analytics or another centre
     assert client.get("/api/v1/analytics/platform", headers=cadmin_headers).status_code == 403
@@ -150,3 +170,4 @@ def test_centre_and_platform_analytics_permissions_and_counts(
     assert data_p["total_requests"] == 3
     assert len(data_p["top_services"]) == 1
     assert data_p["top_services"][0]["request_count"] == 3
+

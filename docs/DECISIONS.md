@@ -53,7 +53,9 @@ To enable end-to-end evaluation of employee workflows prior to dedicated centre-
 ## Expansion Stage 1 Decisions
 ### Visit Slot Postponement & Cancellation (Interim Default)
 - Citizens can book an available centre visit slot when a request is in `INTERACTION_REQUIRED` (transitioning it to `INTERACTION_SCHEDULED`).
-- Citizens may postpone a scheduled visit slot up to 2 times (`postpone_count` 1 and 2).
-- On the **3rd postponement** (`postpone_count == 3`), per the interim default (baseline threshold of 3), the system automatically cancels the request (`CANCELLED`), releases the booked slot capacity, records `RequestHistory`, and sends an in-app notification to the citizen and assigned employee.
+- Citizens may postpone a scheduled visit slot up to **3 times** (`postpone_count` 1, 2, 3); the **4th postponement attempt is blocked** (`409 Conflict`).
+- A **missed slot without postponement** counts as **one postponement** (`postpone_count` increments by 1 when staff marks the interaction `MISSED`).
+- A missed slot after reaching the postponement limit escalates to the **Centre Manager** (`centre_administrator`), who decides to either **reschedule** (allot a new slot) or **cancel** the request.
+- Per the interim default, a Centre Manager cancellation after a missed slot is treated as a citizen cancellation at the stage reached (Ready for Visit = stage 3), applying the section 6.4 retention/refund rules: `PENDING` payments are cancelled, and `CONFIRMED` payments preserve the original payment record and create a separate refund record.
 
 

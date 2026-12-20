@@ -411,14 +411,18 @@ export function RequestDetail() {
 
  const handlePostponeVisitSlot = async (interactionId: string, postponeCount: number) => {
  if (!request) return;
+ if (postponeCount >= 3) {
+ setError('Maximum of 3 postponements reached.');
+ return;
+ }
  const newSlotId = selectedSlotIds[interactionId];
- if (postponeCount < 2 && !newSlotId) {
+ if (!newSlotId) {
  setError('Please select a new visit slot to postpone.');
  return;
  }
  try {
  const res = await api.post(`/requests/${request.id}/interactions/${interactionId}/postpone`, {
- new_slot_id: postponeCount >= 2 ? null : newSlotId,
+ new_slot_id: newSlotId,
  reason: postponeReasons[interactionId] || undefined,
  });
  setInteractions((current) => current.map((item) => item.id === interactionId ? res.data : item));
@@ -893,15 +897,15 @@ export function RequestDetail() {
  {interaction.status === 'SCHEDULED' && request.status === 'INTERACTION_SCHEDULED' && (
  <div className="mt-3 pt-3 border-t border-mono-muted/15 space-y-2">
  <div className="text-xs font-medium text-mono-muted">
- Postponements used: {interaction.postpone_count ?? 0} / 2
- {(interaction.postpone_count ?? 0) >= 2 && (
+ Postponements used: {interaction.postpone_count ?? 0} / 3
+ {(interaction.postpone_count ?? 0) >= 3 && (
  <span className="ml-2 text-rose-600 font-semibold">
- Warning: A 3rd postponement will automatically cancel this request.
+ Maximum of 3 postponements reached. A missed visit requires Centre Manager review.
  </span>
  )}
  </div>
+ {(interaction.postpone_count ?? 0) < 3 && (
  <div className="flex flex-col gap-2 md:flex-row">
- {(interaction.postpone_count ?? 0) < 2 && (
  <select
  value={selectedSlotIds[interaction.id] || ''}
  onChange={(event) => setSelectedSlotIds((current) => ({ ...current, [interaction.id]: event.target.value }))}
@@ -914,7 +918,6 @@ export function RequestDetail() {
  </option>
  ))}
  </select>
- )}
  <input
  type="text"
  placeholder="Reason for postponement (optional)"
@@ -924,13 +927,12 @@ export function RequestDetail() {
  />
  <button
  onClick={() => handlePostponeVisitSlot(interaction.id, interaction.postpone_count ?? 0)}
- className={`rounded-[16px] px-4 py-2 text-sm font-medium text-white ${
- (interaction.postpone_count ?? 0) >= 2 ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'
- }`}
+ className="rounded-[16px] bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700"
  >
- {(interaction.postpone_count ?? 0) >= 2 ? 'Postpone (Cancels Request)' : 'Postpone Visit'}
+ Postpone Visit
  </button>
  </div>
+ )}
  </div>
  )}
  </div>

@@ -237,7 +237,11 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
     (
         "POST",
         "/api/v1/requests/{request_id}/interactions/{interaction_id}/postpone",
-    ): "Citizen owner-only endpoint to postpone a scheduled centre visit slot (auto-cancels on 3rd postponement).",
+    ): "Citizen owner-only endpoint to postpone a scheduled centre visit slot (blocked after 3rd postponement).",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/interactions/{interaction_id}/manager-decision",
+    ): "Centre Administrator same-centre endpoint to reschedule or cancel after a missed visit.",
 }
 
 CROSS_CENTRE_COVERED_ROUTES = {
