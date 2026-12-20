@@ -23,6 +23,7 @@ from app.models.service import (
 from app.models.ticket import SupportTicket, TicketMessage
 from app.models.user import User
 from app.models.vault import FamilyMember, VaultDocument
+from app.models.verification import CertificateVerification
 
 __all__ = [
     "AkshayaCentre",
@@ -59,4 +60,5 @@ __all__ = [
     "VaultDocument",
     "Scheme",
     "EligibilityRule",
+    "CertificateVerification",
 ]

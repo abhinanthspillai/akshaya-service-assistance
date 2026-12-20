@@ -48,6 +48,7 @@ class ServiceRequestResponse(BaseModel):
     service_name_snapshot: str
     fee_snapshot: Decimal | None
     applicant_snapshot: dict[str, Any] | None = None
+    tracking_code: str | None = None
     submitted_at: datetime | None
     completed_at: datetime | None
     cancelled_at: datetime | None

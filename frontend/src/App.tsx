@@ -16,6 +16,8 @@ import { Profile } from './pages/citizen/Profile';
 import { FamilyVault } from './pages/citizen/FamilyVault';
 import { SchemeDirectory } from './pages/citizen/SchemeDirectory';
 import { SchemesAdmin } from './pages/admin/SchemesAdmin';
+import { PublicTrackPage } from './pages/public/PublicTrackPage';
+import { PublicVerifyPage } from './pages/public/PublicVerifyPage';
 import { EmployeeDashboard } from './pages/employee/EmployeeDashboard';
 import { EmployeeRequests } from './pages/employee/EmployeeRequests';
 import { RequestWorkspace } from './pages/employee/RequestWorkspace';
@@ -129,6 +131,10 @@ export default function App() {
 
  <Route path="/" element={<RootRedirect />} />
  <Route path="/about" element={<AboutPage />} />
+ <Route path="/track" element={<PublicTrackPage />} />
+ <Route path="/track/:code" element={<PublicTrackPage />} />
+ <Route path="/verify" element={<PublicVerifyPage />} />
+ <Route path="/verify/:code" element={<PublicVerifyPage />} />
  
  {/* Citizen Routes */}
  <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['citizen']}><Dashboard /></ProtectedRoute>} />

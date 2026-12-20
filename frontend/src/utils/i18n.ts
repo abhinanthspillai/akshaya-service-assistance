@@ -113,6 +113,22 @@ export const VISIT_SLOT_TRANSLATIONS: Record<string, { en: string; ml: string }>
     en: 'Demo Data',
     ml: 'ഡെമോ ഡാറ്റ',
   },
+  'public.trackTitle': {
+    en: 'Track Your Request',
+    ml: 'നിങ്ങളുടെ അപേക്ഷ ട്രാക്ക് ചെയ്യുക',
+  },
+  'public.trackPlaceholder': {
+    en: 'Enter tracking code (e.g. SHY-...)',
+    ml: 'ട്രാക്കിംഗ് കോഡ് നൽകുക',
+  },
+  'public.verifyTitle': {
+    en: 'Verify SAHAYA Certificate',
+    ml: 'സഹായ സർട്ടിഫിക്കറ്റ് പരിശോധിക്കുക',
+  },
+  'public.verifyDisclaimer': {
+    en: 'This confirms the file was issued through SAHAYA and does not replace official government verification.',
+    ml: 'ഈ ഫയൽ സഹായ വഴി നൽകിയതാണെന്ന് ഇത് സ്ഥിരീകരിക്കുന്നു; ഇത് ഔദ്യോഗിക സർക്കാർ പരിശോധനയ്ക്ക് പകരമല്ല.',
+  },
 };
 
 export function tVisit(key: string, lang: SupportedLang = 'en'): string {

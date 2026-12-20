@@ -66,6 +66,9 @@ class ServiceRequest(Base):
     service_name_snapshot: Mapped[str] = mapped_column(String(200), nullable=False)
     fee_snapshot: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     applicant_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    tracking_code: Mapped[str | None] = mapped_column(
+        String(32), unique=True, index=True, nullable=True
+    )
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
