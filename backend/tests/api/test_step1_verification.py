@@ -242,6 +242,10 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
         "POST",
         "/api/v1/requests/{request_id}/interactions/{interaction_id}/manager-decision",
     ): "Centre Administrator same-centre endpoint to reschedule or cancel after a missed visit.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/documents/attach-from-vault",
+    ): "Citizen owner-only endpoint to copy a private vault document into a service request.",
 }
 
 CROSS_CENTRE_COVERED_ROUTES = {

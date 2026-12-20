@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,https://sahaya2.netlify.app"
     file_storage_path: str = "./storage"
     max_upload_size_bytes: int = 10 * 1024 * 1024
+    vault_quota_bytes: int = 50 * 1024 * 1024
     razorpay_key_id: str = "rzp_test_placeholder"
     razorpay_key_secret: str = "placeholder_secret"
 

@@ -13,6 +13,7 @@ import { Notifications } from './pages/citizen/Notifications';
 import { Support } from './pages/citizen/Support';
 import { TicketDetail } from './pages/citizen/TicketDetail';
 import { Profile } from './pages/citizen/Profile';
+import { FamilyVault } from './pages/citizen/FamilyVault';
 import { EmployeeDashboard } from './pages/employee/EmployeeDashboard';
 import { EmployeeRequests } from './pages/employee/EmployeeRequests';
 import { RequestWorkspace } from './pages/employee/RequestWorkspace';
@@ -134,6 +135,7 @@ export default function App() {
  <Route path="/services/:id/request" element={<ProtectedRoute allowedRoles={['citizen']}><NewRequest /></ProtectedRoute>} />
  <Route path="/requests" element={<ProtectedRoute allowedRoles={['citizen']}><MyRequests /></ProtectedRoute>} />
  <Route path="/requests/:id" element={<ProtectedRoute allowedRoles={['citizen']}><RequestDetail /></ProtectedRoute>} />
+ <Route path="/vault" element={<ProtectedRoute allowedRoles={['citizen']}><FamilyVault /></ProtectedRoute>} />
  <Route path="/notifications" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><Notifications /></ProtectedRoute>} />
  <Route path="/support" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><Support /></ProtectedRoute>} />
  <Route path="/support/:id" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><TicketDetail /></ProtectedRoute>} />

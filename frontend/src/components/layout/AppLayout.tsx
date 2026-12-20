@@ -102,6 +102,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
  { name: 'My Requests', path: '/requests', icon: FileText },
  { name: 'Services', path: '/services', icon: FileSearch },
+ { name: 'Family & Vault', path: '/vault', icon: Users },
  { name: 'Notifications', path: '/notifications', icon: Bell },
  { name: 'Help & Support', path: '/support', icon: LifeBuoy },
  ];

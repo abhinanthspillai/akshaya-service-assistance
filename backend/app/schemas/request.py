@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 class ServiceRequestCreate(BaseModel):
     service_id: UUID
+    family_member_id: UUID | None = None
 
 
 class SelectCentreRequest(BaseModel):
@@ -45,6 +47,7 @@ class ServiceRequestResponse(BaseModel):
     service_type_snapshot: str
     service_name_snapshot: str
     fee_snapshot: Decimal | None
+    applicant_snapshot: dict[str, Any] | None = None
     submitted_at: datetime | None
     completed_at: datetime | None
     cancelled_at: datetime | None
