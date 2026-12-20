@@ -4,7 +4,7 @@ import { Avatar } from '../ui/Avatar';
 import { ChatSidebar } from './ChatSidebar';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FileText, LogOut, FileSearch, Bell, LifeBuoy, Menu, X, Building2, Layers, ShieldCheck, Users, Inbox, AlertTriangle } from 'lucide-react';
+import { LayoutDashboard, FileText, LogOut, FileSearch, Bell, LifeBuoy, Menu, X, Building2, Layers, ShieldCheck, Users, Inbox, AlertTriangle, FileCheck } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../../lib/api';
 
@@ -102,6 +102,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
  { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
  { name: 'My Requests', path: '/requests', icon: FileText },
  { name: 'Services', path: '/services', icon: FileSearch },
+ { name: 'Schemes', path: '/schemes', icon: Layers },
  { name: 'Family & Vault', path: '/vault', icon: Users },
  { name: 'Notifications', path: '/notifications', icon: Bell },
  { name: 'Help & Support', path: '/support', icon: LifeBuoy },
@@ -126,6 +127,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
  { name: 'Dashboard', path: '/sysadmin/dashboard', icon: LayoutDashboard },
  { name: 'Centres & Staff', path: '/sysadmin/centres', icon: Building2 },
  { name: 'Service Catalogue', path: '/sysadmin/services', icon: Layers },
+ { name: 'Schemes & Rules', path: '/sysadmin/schemes', icon: FileCheck },
  { name: 'Support Tickets', path: '/sysadmin/support', icon: LifeBuoy },
  { name: 'Audit Logs', path: '/sysadmin/audit', icon: ShieldCheck },
  ];
