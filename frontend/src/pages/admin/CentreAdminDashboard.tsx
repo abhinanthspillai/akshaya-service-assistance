@@ -15,6 +15,7 @@ import { AccountRequestsSection } from '../../components/admin/AccountRequestsSe
 import { api } from '../../lib/api';
 import { formatStatus } from '../../utils/format';
 import { getStatusColorClass } from '../../utils/statusColors';
+import { tVisit } from '../../utils/i18n';
 import clsx from 'clsx';
 
 interface CentreAnalytics {
@@ -72,11 +73,10 @@ export function CentreAdminDashboard() {
   const [escalationsCount, setEscalationsCount] = useState<number>(0);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
   const [centreAnalytics, setCentreAnalytics] = useState<CentreAnalytics | null>(null);
-  const [visitSlots, setVisitSlots] = useState<VisitSlotItem[]>([]);
-  const [slotDate, setSlotDate] = useState('');
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('11:00');
-  const [slotCapacity, setSlotCapacity] = useState(5);
+  const [workingDays, setWorkingDays] = useState<number[]>([0, 1, 2, 3, 4, 5]);
+  const [startTime, setStartTime] = useState('09:30');
+  const [endTime, setEndTime] = useState('17:00');
+  const [slotLengthMinutes, setSlotLengthMinutes] = useState(15);
   const [slotMsg, setSlotMsg] = useState('');
 
   // Chart hover state
@@ -157,10 +157,15 @@ export function CentreAdminDashboard() {
           // ignore
         }
         try {
-          const slotsRes = await api.get(`/centres/${cId}/visit-slots?available_only=false`);
-          setVisitSlots(slotsRes.data || []);
+          const settingsRes = await api.get(`/centres/${cId}/slot-settings`);
+          if (settingsRes.data) {
+            setWorkingDays(settingsRes.data.working_days || [0, 1, 2, 3, 4, 5]);
+            setStartTime((settingsRes.data.start_time || '09:30:00').slice(0, 5));
+            setEndTime((settingsRes.data.end_time || '17:00:00').slice(0, 5));
+            setSlotLengthMinutes(settingsRes.data.slot_length_minutes || 15);
+          }
         } catch {
-          setVisitSlots([]);
+          // use defaults
         }
       }
 
@@ -211,34 +216,27 @@ export function CentreAdminDashboard() {
     (statusCounts['PROCESSING'] || 0);
   const newIntakeCount = (statusCounts['WAITING_FOR_CENTRE'] || 0) + (statusCounts['ACCEPTED'] || 0);
 
-  const handleCreateSlot = async (e: React.FormEvent) => {
+  const handleSaveSlotSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!centreInfo || !slotDate) return;
+    if (!centreInfo) return;
     setSlotMsg('');
     try {
-      await api.post(`/centres/${centreInfo.id}/visit-slots`, {
-        slot_date: slotDate,
+      await api.put(`/centres/${centreInfo.id}/slot-settings`, {
+        working_days: workingDays,
         start_time: `${startTime}:00`,
         end_time: `${endTime}:00`,
-        capacity: Number(slotCapacity),
+        slot_length_minutes: Number(slotLengthMinutes),
       });
-      setSlotMsg('Visit slot created.');
-      fetchData();
+      setSlotMsg('Slot settings saved.');
     } catch (err: any) {
-      setSlotMsg(err?.response?.data?.detail || 'Failed to create slot.');
+      setSlotMsg(err?.response?.data?.detail || 'Failed to save slot settings.');
     }
   };
 
-  const handleToggleSlot = async (slot: VisitSlotItem) => {
-    if (!centreInfo) return;
-    try {
-      await api.patch(`/centres/${centreInfo.id}/visit-slots/${slot.id}`, {
-        is_active: !slot.is_active,
-      });
-      fetchData();
-    } catch {
-      // ignore
-    }
+  const toggleWorkingDay = (day: number) => {
+    setWorkingDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)
+    );
   };
 
   return (
@@ -689,49 +687,48 @@ export function CentreAdminDashboard() {
         )}
 
         <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-4">
-          <h3 className="text-lg font-bold text-mono-text">Visit Slots Management</h3>
-          <form onSubmit={handleCreateSlot} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+          <h3 className="text-lg font-bold text-mono-text">{tVisit('visit.settingsTitle')}</h3>
+          <form onSubmit={handleSaveSlotSettings} className="space-y-3">
             <div>
-              <label className="block text-[11px] text-mono-muted mb-1">Date</label>
-              <input type="date" required value={slotDate} onChange={(e) => setSlotDate(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
-            </div>
-            <div>
-              <label className="block text-[11px] text-mono-muted mb-1">Start</label>
-              <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
-            </div>
-            <div>
-              <label className="block text-[11px] text-mono-muted mb-1">End</label>
-              <input type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
-            </div>
-            <div>
-              <label className="block text-[11px] text-mono-muted mb-1">Capacity</label>
-              <input type="number" min={1} max={500} required value={slotCapacity} onChange={(e) => setSlotCapacity(Number(e.target.value))} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
-            </div>
-            <button type="submit" className="px-3 py-1.5 rounded-xl bg-mono-text text-mono-bg text-xs font-bold hover:opacity-90">
-              Add Slot
-            </button>
-          </form>
-          {slotMsg && <p className="text-xs text-mono-muted">{slotMsg}</p>}
-          <div className="max-h-40 overflow-y-auto divide-y divide-mono-border">
-            {visitSlots.length === 0 ? (
-              <p className="text-xs text-mono-muted py-3">No visit slots configured yet.</p>
-            ) : (
-              visitSlots.map((slot) => (
-                <div key={slot.id} className="py-2 flex items-center justify-between text-xs">
-                  <span>
-                    <strong>{slot.slot_date}</strong> · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)} ({slot.booked_count}/{slot.capacity} booked)
-                  </span>
+              <label className="block text-[11px] text-mono-muted mb-1">Working Days</label>
+              <div className="flex flex-wrap gap-1.5">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, idx) => (
                   <button
+                    key={label}
                     type="button"
-                    onClick={() => handleToggleSlot(slot)}
-                    className={`px-2.5 py-1 rounded-full font-semibold border ${slot.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}
+                    onClick={() => toggleWorkingDay(idx)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                      workingDays.includes(idx)
+                        ? 'bg-mono-text text-mono-bg border-mono-text'
+                        : 'bg-white text-mono-muted border-mono-border'
+                    }`}
                   >
-                    {slot.is_active ? 'Active' : 'Inactive'}
+                    {label}
                   </button>
-                </div>
-              ))
-            )}
-          </div>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 items-end">
+              <div>
+                <label className="block text-[11px] text-mono-muted mb-1">{tVisit('visit.startTime')}</label>
+                <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] text-mono-muted mb-1">End Time</label>
+                <input type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] text-mono-muted mb-1">{tVisit('visit.slotLengthMinutes')}</label>
+                <input type="number" min={5} max={240} required value={slotLengthMinutes} onChange={(e) => setSlotLengthMinutes(Number(e.target.value))} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              {slotMsg ? <p className="text-xs text-mono-muted">{slotMsg}</p> : <span />}
+              <button type="submit" className="px-4 py-2 rounded-xl bg-mono-text text-mono-bg text-xs font-bold hover:opacity-90">
+                {tVisit('visit.saveSettings')}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
 

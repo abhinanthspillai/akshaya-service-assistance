@@ -232,8 +232,8 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
     ): "Staff route to resolve/mark relayed OTP as consumed or expired.",
     (
         "POST",
-        "/api/v1/requests/{request_id}/interactions/book-slot",
-    ): "Citizen owner-only endpoint to book an available centre visit slot.",
+        "/api/v1/requests/{request_id}/interactions/allot-slot",
+    ): "Centre staff/administrator same-centre endpoint to allot a 1-to-1 visit slot.",
     (
         "POST",
         "/api/v1/requests/{request_id}/interactions/{interaction_id}/postpone",

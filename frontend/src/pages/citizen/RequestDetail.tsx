@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Loader2, ArrowLeft, MapPin, Upload, FileText, CalendarClock, MessageSquare, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { tVisit } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 
 interface ServiceRequest {
@@ -55,18 +56,11 @@ interface RequestInteraction {
  slot_id?: string | null;
  postpone_count?: number;
  outcome_note: string | null;
-}
-
-interface VisitSlot {
- id: string;
- centre_id: string;
- slot_date: string;
- start_time: string;
- end_time: string;
- capacity: number;
- booked_count: number;
- available_spots: number;
- is_active: boolean;
+ attending_staff_id?: string | null;
+ attending_staff_name?: string | null;
+ slot_date?: string | null;
+ slot_start_time?: string | null;
+ slot_end_time?: string | null;
 }
 
 interface RequestMessage {
@@ -125,9 +119,6 @@ export function RequestDetail() {
  const [output, setOutput] = useState<CompletedOutput | null>(null);
  const [otpState, setOtpState] = useState<{ id: string; status: string; expires_at: string } | null>(null);
  const [newMessage, setNewMessage] = useState('');
- const [scheduleValues, setScheduleValues] = useState<Record<string, string>>({});
- const [visitSlots, setVisitSlots] = useState<VisitSlot[]>([]);
- const [selectedSlotIds, setSelectedSlotIds] = useState<Record<string, string>>({});
  const [postponeReasons, setPostponeReasons] = useState<Record<string, string>>({});
  const [preValidation, setPreValidation] = useState<PreValidationResult | null>(null);
  const [centres, setCentres] = useState<Array<{ id: string; name: string; district: string }>>([]);
@@ -204,15 +195,6 @@ export function RequestDetail() {
      }
      if (paymentsRes.status === 'fulfilled') {
        setPayments(paymentsRes.value.data || []);
-     }
-
-     if (currentReq.selected_centre_id) {
-       try {
-         const slotsRes = await api.get(`/centres/${currentReq.selected_centre_id}/visit-slots?available_only=true`);
-         setVisitSlots(slotsRes.data || []);
-       } catch {
-         setVisitSlots([]);
-       }
      }
 
      if (currentReq.status === 'DRAFT' || currentReq.status === 'CORRECTION_REQUIRED') {
@@ -379,50 +361,14 @@ export function RequestDetail() {
     await handleRazorpayPayment(paymentId);
   };
 
- const handleScheduleInteraction = async (interactionId: string) => {
- if (!request || !scheduleValues[interactionId]) return;
- try {
- const res = await api.post('/requests/' + request.id + '/schedule-interaction', {
- interaction_id: interactionId,
- scheduled_at: new Date(scheduleValues[interactionId]).toISOString(),
- });
- setInteractions((current) => current.map((item) => item.id === interactionId ? res.data : item));
- const reqRes = await api.get('/requests/' + request.id);
- setRequest(reqRes.data);
- } catch {
- setError('Failed to schedule this interaction.');
- }
- };
-
- const handleBookVisitSlot = async (interactionId: string) => {
- const slotId = selectedSlotIds[interactionId];
- if (!request || !slotId) return;
- try {
- const res = await api.post(`/requests/${request.id}/interactions/book-slot`, {
- interaction_id: interactionId,
- slot_id: slotId,
- });
- setInteractions((current) => current.map((item) => item.id === interactionId ? res.data : item));
- await fetchData();
- } catch (err: any) {
- setError(err?.response?.data?.detail || 'Failed to book visit slot.');
- }
- };
-
  const handlePostponeVisitSlot = async (interactionId: string, postponeCount: number) => {
  if (!request) return;
  if (postponeCount >= 3) {
- setError('Maximum of 3 postponements reached.');
- return;
- }
- const newSlotId = selectedSlotIds[interactionId];
- if (!newSlotId) {
- setError('Please select a new visit slot to postpone.');
+ setError(tVisit('visit.postponeLimitReached'));
  return;
  }
  try {
  const res = await api.post(`/requests/${request.id}/interactions/${interactionId}/postpone`, {
- new_slot_id: newSlotId,
  reason: postponeReasons[interactionId] || undefined,
  });
  setInteractions((current) => current.map((item) => item.id === interactionId ? res.data : item));
@@ -848,88 +794,50 @@ export function RequestDetail() {
  {interaction.instructions && (
  <div className="text-sm text-mono-muted mt-1">{interaction.instructions}</div>
  )}
- <div className="text-sm text-mono-muted mt-2">
+ <div className="text-sm text-mono-muted mt-2 space-y-1">
+ <div>
  Status: {interaction.status}
- {interaction.scheduled_at ? ' · ' + new Date(interaction.scheduled_at).toLocaleString() : ''}
+ {interaction.slot_date && interaction.slot_start_time
+ ? ` · ${interaction.slot_date} (${interaction.slot_start_time.slice(0, 5)}–${(interaction.slot_end_time || '').slice(0, 5)})`
+ : interaction.scheduled_at
+ ? ' · ' + new Date(interaction.scheduled_at).toLocaleString()
+ : ''}
  </div>
- {(interaction.status === 'REQUESTED' || interaction.status === 'MISSED') && request.status === 'INTERACTION_REQUIRED' && (
- <div className="mt-3 space-y-2">
- {visitSlots.length > 0 ? (
- <div className="flex flex-col gap-2 md:flex-row">
- <select
- value={selectedSlotIds[interaction.id] || ''}
- onChange={(event) => setSelectedSlotIds((current) => ({ ...current, [interaction.id]: event.target.value }))}
- className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm bg-white"
- >
- <option value="">Select an available visit slot...</option>
- {visitSlots.map((slot) => (
- <option key={slot.id} value={slot.id}>
- {slot.slot_date} ({slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}) · {slot.available_spots} spots left
- </option>
- ))}
- </select>
- <button
- onClick={() => handleBookVisitSlot(interaction.id)}
- disabled={!selectedSlotIds[interaction.id]}
- className="rounded-[16px] bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50"
- >
- Book Visit Slot
- </button>
- </div>
- ) : (
- <div className="flex flex-col gap-2 md:flex-row">
- <input
- type="datetime-local"
- value={scheduleValues[interaction.id] || ''}
- onChange={(event) => setScheduleValues((current) => ({ ...current, [interaction.id]: event.target.value }))}
- className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm"
- />
- <button
- onClick={() => handleScheduleInteraction(interaction.id)}
- className="rounded-[16px] bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
- >
- Schedule
- </button>
+ {interaction.attending_staff_name && (
+ <div className="text-xs font-medium text-indigo-800">
+ {tVisit('visit.attendingStaffLabel')}: {interaction.attending_staff_name}
  </div>
  )}
+ </div>
+ {(interaction.status === 'REQUESTED' || interaction.status === 'MISSED') && request.status === 'INTERACTION_REQUIRED' && (
+ <div className="mt-3 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+ {tVisit('visit.awaitingAllotment')}
  </div>
  )}
  {interaction.status === 'SCHEDULED' && request.status === 'INTERACTION_SCHEDULED' && (
  <div className="mt-3 pt-3 border-t border-mono-muted/15 space-y-2">
  <div className="text-xs font-medium text-mono-muted">
- Postponements used: {interaction.postpone_count ?? 0} / 3
+ {tVisit('visit.postponementsUsed')}: {interaction.postpone_count ?? 0} / 3
  {(interaction.postpone_count ?? 0) >= 3 && (
  <span className="ml-2 text-rose-600 font-semibold">
- Maximum of 3 postponements reached. A missed visit requires Centre Manager review.
+ {tVisit('visit.postponeLimitReached')}
  </span>
  )}
  </div>
  {(interaction.postpone_count ?? 0) < 3 && (
  <div className="flex flex-col gap-2 md:flex-row">
- <select
- value={selectedSlotIds[interaction.id] || ''}
- onChange={(event) => setSelectedSlotIds((current) => ({ ...current, [interaction.id]: event.target.value }))}
- className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm bg-white"
- >
- <option value="">Select new visit slot...</option>
- {visitSlots.map((slot) => (
- <option key={slot.id} value={slot.id}>
- {slot.slot_date} ({slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}) · {slot.available_spots} spots left
- </option>
- ))}
- </select>
  <input
  type="text"
- placeholder="Reason for postponement (optional)"
+ placeholder={tVisit('visit.postponeReasonPlaceholder')}
  value={postponeReasons[interaction.id] || ''}
  onChange={(event) => setPostponeReasons((current) => ({ ...current, [interaction.id]: event.target.value }))}
- className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm"
+ className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm flex-1"
  />
  <button
  onClick={() => handlePostponeVisitSlot(interaction.id, interaction.postpone_count ?? 0)}
  className="rounded-[16px] bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700"
  >
- Postpone Visit
+ {tVisit('visit.postponeButton')}
  </button>
  </div>
  )}

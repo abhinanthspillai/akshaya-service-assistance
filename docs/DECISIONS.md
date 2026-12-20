@@ -51,11 +51,11 @@ To enable end-to-end evaluation of employee workflows prior to dedicated centre-
 - Security & Expiry: Stored code is never returned to the citizen, never logged, and cleared immediately upon resolution (`USED` or `FAILED`) or lazy expiry (5-minute TTL). After 3 consecutive `FAILED` attempts on a request, further OTP requests are blocked.
 
 ## Expansion Stage 1 Decisions
-### Visit Slot Postponement & Cancellation (Interim Default)
-- Citizens can book an available centre visit slot when a request is in `INTERACTION_REQUIRED` (transitioning it to `INTERACTION_SCHEDULED`).
-- Citizens may postpone a scheduled visit slot up to **3 times** (`postpone_count` 1, 2, 3); the **4th postponement attempt is blocked** (`409 Conflict`).
-- A **missed slot without postponement** counts as **one postponement** (`postpone_count` increments by 1 when staff marks the interaction `MISSED`).
-- A missed slot after reaching the postponement limit escalates to the **Centre Manager** (`centre_administrator`), who decides to either **reschedule** (allot a new slot) or **cancel** the request.
-- Per the interim default, a Centre Manager cancellation after a missed slot is treated as a citizen cancellation at the stage reached (Ready for Visit = stage 3), applying the section 6.4 retention/refund rules: `PENDING` payments are cancelled, and `CONFIRMED` payments preserve the original payment record and create a separate refund record.
+### Visit Slot Allotment, Postponement & Cancellation (Section 10 Alignment)
+- Existing request states `INTERACTION_REQUIRED` and `INTERACTION_SCHEDULED` are preserved.
+- **Staff-allotted 1-to-1 slots**: When a request is `INTERACTION_REQUIRED`, `centre_employee` or `centre_administrator` of that centre allots a slot (`POST /api/v1/requests/{id}/interactions/allot-slot`) with date, start time, and attending staff member (`capacity = 1`, unique constraint preventing double-booking the same staff member at the same time). This transitions the request to `INTERACTION_SCHEDULED` and sends a critical notification to the citizen.
+- **Manager slot settings**: Each centre's `centre_administrator` configures working days, working hours, and slot length (default 15 minutes, Mon–Sat 09:30–17:00) via `GET/PUT /api/v1/centres/{id}/slot-settings`. Allotments outside these settings are rejected (`422`).
+- **Postponement**: Citizens cannot pick slots. Citizens may postpone a scheduled visit up to **3 times** (`postpone_count` 1, 2, 3); the **4th attempt is blocked** (`409 Conflict`). Each postponement releases the slot and transitions `INTERACTION_SCHEDULED` -> `INTERACTION_REQUIRED` for staff to allot a new slot.
+- **Attended / Missed**: Staff mark the visit `COMPLETED` (`UNDER_REVIEW`, allowing completion) or `MISSED` (counts as 1 postponement and returns to `INTERACTION_REQUIRED`). After reaching 3 postponements, a missed slot escalates to the **Centre Manager** (`centre_administrator`), who decides to **reschedule** (allot a new slot) or **cancel** (treated as citizen cancellation at stage 3 `READY_FOR_VISIT` under section 6.4 retention/refund rules).
 
 

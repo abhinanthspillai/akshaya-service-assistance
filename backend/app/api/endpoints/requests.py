@@ -1,6 +1,6 @@
 import json
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
 from pathlib import Path, PurePath
 from typing import Annotated, Any, cast
@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -24,7 +25,7 @@ from app.models.assignment import RequestAssignment, RequestHistory
 from app.models.centre import AkshayaCentre
 from app.models.document import DOCUMENT_REVIEW_DECISIONS, RequestDocument, RequestDocumentReview
 from app.models.enums import RequestAction
-from app.models.interaction import CentreVisitSlot, RequestInteraction
+from app.models.interaction import CentreSlotSettings, CentreVisitSlot, RequestInteraction
 from app.models.message import Conversation, RequestMessage
 from app.models.notification import Notification
 from app.models.otp import OtpRequest
@@ -46,7 +47,7 @@ from app.schemas.document import (
 )
 from app.schemas.history import RequestHistoryResponse
 from app.schemas.interaction import (
-    BookVisitSlotRequest,
+    AllotVisitSlotRequest,
     InteractionOutcomeRequest,
     ManagerInteractionDecisionRequest,
     PostponeVisitSlotRequest,
@@ -1063,6 +1064,134 @@ def review_request_document(
     return review
 
 
+def _serialize_interaction(
+    session: Session, interaction: RequestInteraction
+) -> RequestInteractionResponse:
+    slot = session.get(CentreVisitSlot, interaction.slot_id) if interaction.slot_id else None
+    staff_name: str | None = None
+    if slot:
+        emp = session.get(EmployeeProfile, slot.assigned_staff_id)
+        staff_name = emp.full_name if emp else None
+    return RequestInteractionResponse(
+        id=interaction.id,
+        request_id=interaction.request_id,
+        requirement_id=interaction.requirement_id,
+        requested_by_id=interaction.requested_by_id,
+        scheduled_by_id=interaction.scheduled_by_id,
+        outcome_recorded_by_id=interaction.outcome_recorded_by_id,
+        status=interaction.status,
+        reason=interaction.reason,
+        instructions=interaction.instructions,
+        scheduled_at=interaction.scheduled_at,
+        slot_id=interaction.slot_id,
+        postpone_count=interaction.postpone_count,
+        outcome_note=interaction.outcome_note,
+        attending_staff_id=slot.assigned_staff_id if slot else None,
+        attending_staff_name=staff_name,
+        slot_date=slot.slot_date if slot else None,
+        slot_start_time=slot.start_time if slot else None,
+        slot_end_time=slot.end_time if slot else None,
+        created_at=interaction.created_at,
+        updated_at=interaction.updated_at,
+    )
+
+
+def _allot_visit_slot_for_interaction(
+    *,
+    session: Session,
+    service_request: ServiceRequest,
+    interaction: RequestInteraction,
+    actor_user: User,
+    slot_date: date,
+    start_time: time,
+    attending_staff_id: UUID,
+) -> CentreVisitSlot:
+    if not service_request.selected_centre_id:
+        raise HTTPException(status_code=409, detail="Request has no selected centre")
+
+    staff_profile = session.get(EmployeeProfile, attending_staff_id)
+    staff_user = session.get(User, attending_staff_id)
+    if (
+        not staff_profile
+        or not staff_user
+        or not staff_user.is_active
+        or staff_profile.approval_status != "APPROVED"
+        or staff_profile.centre_id != service_request.selected_centre_id
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Attending staff must be an active approved employee of the request's centre",
+        )
+
+    settings_row = session.get(CentreSlotSettings, service_request.selected_centre_id)
+    if settings_row:
+        working_days = {int(d) for d in settings_row.working_days.split(",") if d != ""}
+        win_start = settings_row.start_time
+        win_end = settings_row.end_time
+        slot_len = settings_row.slot_length_minutes
+    else:
+        working_days = {0, 1, 2, 3, 4, 5}
+        win_start = time(9, 30)
+        win_end = time(17, 0)
+        slot_len = 15
+
+    if slot_date.weekday() not in working_days:
+        raise HTTPException(
+            status_code=422,
+            detail="Selected date is outside the centre's working days",
+        )
+
+    end_dt = datetime.combine(slot_date, start_time) + timedelta(minutes=slot_len)
+    if end_dt.date() != slot_date or start_time < win_start or end_dt.time() > win_end:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Slot must fall within centre working hours ({win_start} - {win_end})",
+        )
+    end_time = end_dt.time()
+
+    overlapping = session.scalar(
+        select(CentreVisitSlot).where(
+            CentreVisitSlot.assigned_staff_id == attending_staff_id,
+            CentreVisitSlot.slot_date == slot_date,
+            CentreVisitSlot.start_time < end_time,
+            CentreVisitSlot.end_time > start_time,
+        )
+    )
+    if overlapping:
+        raise HTTPException(
+            status_code=409,
+            detail="Attending staff member already has a visit slot booked at this time",
+        )
+
+    slot = CentreVisitSlot(
+        centre_id=service_request.selected_centre_id,
+        assigned_staff_id=attending_staff_id,
+        slot_date=slot_date,
+        start_time=start_time,
+        end_time=end_time,
+        capacity=1,
+        booked_count=1,
+        is_active=True,
+        created_by_id=actor_user.id,
+    )
+    session.add(slot)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Attending staff member already has a visit slot booked at this time",
+        ) from None
+
+    interaction.slot_id = slot.id
+    interaction.status = "SCHEDULED"
+    interaction.scheduled_at = datetime.combine(slot_date, start_time, tzinfo=UTC)
+    interaction.scheduled_by_id = actor_user.id
+    session.add(interaction)
+    return slot
+
+
 @router.get("/{request_id}/interactions", response_model=list[RequestInteractionResponse])
 def list_request_interactions(
     request_id: UUID,
@@ -1078,7 +1207,7 @@ def list_request_interactions(
         .where(RequestInteraction.request_id == request_id)
         .order_by(RequestInteraction.created_at.asc())
     ).all()
-    return interactions
+    return [_serialize_interaction(session, item) for item in interactions]
 
 
 @router.post(
@@ -1232,11 +1361,14 @@ def record_interaction_outcome(
     if body.outcome == "MISSED":
         # A missed slot without postponement counts as one postponement
         interaction.postpone_count += 1
-        if interaction.slot_id is not None:
-            missed_slot = session.get(CentreVisitSlot, interaction.slot_id)
-            if missed_slot and missed_slot.booked_count > 0:
-                missed_slot.booked_count -= 1
-                session.add(missed_slot)
+        old_slot_id = interaction.slot_id
+        interaction.slot_id = None
+        session.add(interaction)
+        session.flush()
+        if old_slot_id is not None:
+            missed_slot = session.get(CentreVisitSlot, old_slot_id)
+            if missed_slot:
+                session.delete(missed_slot)
         if interaction.postpone_count >= 3 and service_request.selected_centre_id:
             admins = session.scalars(
                 select(CentreAdministrator).where(
@@ -1262,22 +1394,35 @@ def record_interaction_outcome(
     )
     session.commit()
     session.refresh(interaction)
-    return interaction
+    return _serialize_interaction(session, interaction)
 
 
-@router.post("/{request_id}/interactions/book-slot", response_model=RequestInteractionResponse)
-def book_visit_slot(
+@router.post("/{request_id}/interactions/allot-slot", response_model=RequestInteractionResponse)
+def allot_visit_slot(
     *,
     request_id: UUID,
     session: SessionDep,
-    current_user: CurrentUserCitizen,
-    body: BookVisitSlotRequest,
+    current_user: CurrentUser,
+    body: AllotVisitSlotRequest,
 ) -> Any:
     service_request = session.get(ServiceRequest, request_id)
     if not service_request:
         raise HTTPException(status_code=404, detail="Request not found")
-    if service_request.citizen_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Not authorized")
+
+    if current_user.role == "centre_employee":
+        emp = session.get(EmployeeProfile, current_user.id)
+        if not emp or emp.approval_status != "APPROVED":
+            raise HTTPException(status_code=403, detail="Account pending approval by centre")
+        if emp.centre_id != service_request.selected_centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for another centre")
+        _verify_active_assignment(current_user, service_request, session)
+    elif current_user.role == "centre_administrator":
+        admin = session.get(CentreAdministrator, current_user.id)
+        if not admin or admin.centre_id != service_request.selected_centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for another centre")
+    else:
+        raise HTTPException(status_code=403, detail="Only centre staff can allot visit slots")
+
     if service_request.status != "INTERACTION_REQUIRED":
         raise HTTPException(status_code=409, detail="Request must require interaction")
 
@@ -1291,36 +1436,29 @@ def book_visit_slot(
     if not interaction:
         raise HTTPException(status_code=404, detail="Schedulable interaction not found")
 
-    slot = session.get(CentreVisitSlot, body.slot_id)
-    if not slot or slot.centre_id != service_request.selected_centre_id:
-        raise HTTPException(status_code=404, detail="Visit slot not found for selected centre")
-    if not slot.is_active:
-        raise HTTPException(status_code=409, detail="Visit slot is inactive")
-    if slot.booked_count >= slot.capacity:
-        raise HTTPException(status_code=409, detail="Visit slot is full")
-
-    slot.booked_count += 1
-    interaction.slot_id = slot.id
-    interaction.status = "SCHEDULED"
-    interaction.scheduled_at = datetime.combine(slot.slot_date, slot.start_time, tzinfo=UTC)
-    interaction.scheduled_by_id = current_user.id
-
-    session.add(slot)
-    session.add(interaction)
+    slot = _allot_visit_slot_for_interaction(
+        session=session,
+        service_request=service_request,
+        interaction=interaction,
+        actor_user=current_user,
+        slot_date=body.slot_date,
+        start_time=body.start_time,
+        attending_staff_id=body.attending_staff_id,
+    )
     _perform_transition(
         session,
         service_request,
         current_user,
         "INTERACTION_SCHEDULED",
         RequestAction.INTERACTION_SCHEDULED,
-        note=f"Booked visit slot {slot.slot_date} {slot.start_time}-{slot.end_time}",
+        note=f"Allotted visit slot {slot.slot_date} {slot.start_time}-{slot.end_time}",
         notification_event="interaction_scheduled",
-        notification_title="Visit slot booked",
-        notification_body=f"Your visit is scheduled for {slot.slot_date} at {slot.start_time}.",
+        notification_title="CRITICAL: Visit slot allotted",
+        notification_body=f"Your centre visit is allotted for {slot.slot_date} at {slot.start_time}.",
     )
     session.commit()
     session.refresh(interaction)
-    return interaction
+    return _serialize_interaction(session, interaction)
 
 
 @router.post(
@@ -1359,46 +1497,33 @@ def postpone_visit_slot(
             detail="Maximum of 3 postponements reached. A missed visit must be reviewed by the Centre Manager.",
         )
 
-    if body.new_slot_id is None:
-        raise HTTPException(status_code=422, detail="new_slot_id is required to postpone")
-
-    new_slot = session.get(CentreVisitSlot, body.new_slot_id)
-    if not new_slot or new_slot.centre_id != service_request.selected_centre_id:
-        raise HTTPException(status_code=404, detail="New visit slot not found for selected centre")
-    if not new_slot.is_active:
-        raise HTTPException(status_code=409, detail="New visit slot is inactive")
-    if new_slot.booked_count >= new_slot.capacity:
-        raise HTTPException(status_code=409, detail="New visit slot is full")
-
-    # Release old slot if attached
-    if interaction.slot_id is not None:
-        old_slot = session.get(CentreVisitSlot, interaction.slot_id)
-        if old_slot and old_slot.booked_count > 0:
-            old_slot.booked_count -= 1
-            session.add(old_slot)
-
+    old_slot_id = interaction.slot_id
     interaction.postpone_count += 1
-    new_slot.booked_count += 1
-    interaction.slot_id = new_slot.id
-    interaction.scheduled_at = datetime.combine(
-        new_slot.slot_date, new_slot.start_time, tzinfo=UTC
-    )
-    session.add(new_slot)
+    interaction.slot_id = None
+    interaction.status = "REQUESTED"
+    interaction.scheduled_at = None
     session.add(interaction)
-    session.add(
-        RequestHistory(
-            request_id=service_request.id,
-            actor_id=current_user.id,
-            action=RequestAction.INTERACTION_RESCHEDULED.value,
-            from_status=service_request.status,
-            to_status=service_request.status,
-            note=body.reason
-            or f"Postponed visit (#{interaction.postpone_count}) to {new_slot.slot_date} {new_slot.start_time}",
-        )
+    session.flush()
+
+    if old_slot_id is not None:
+        old_slot = session.get(CentreVisitSlot, old_slot_id)
+        if old_slot:
+            session.delete(old_slot)
+
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "INTERACTION_REQUIRED",
+        RequestAction.INTERACTION_RESCHEDULED,
+        note=body.reason or f"Citizen postponed visit (#{interaction.postpone_count}); awaiting staff re-allotment",
+        notification_event="interaction_postponed",
+        notification_title="Visit postponed by citizen",
+        notification_body="Citizen postponed the visit. Please allot a new visit slot.",
     )
     session.commit()
     session.refresh(interaction)
-    return interaction
+    return _serialize_interaction(session, interaction)
 
 
 @router.post(
@@ -1434,25 +1559,20 @@ def manager_interaction_decision(
         raise HTTPException(status_code=404, detail="Missed interaction not found")
 
     if body.decision == "RESCHEDULE":
-        if body.new_slot_id is None:
-            raise HTTPException(status_code=422, detail="new_slot_id is required to reschedule")
-        new_slot = session.get(CentreVisitSlot, body.new_slot_id)
-        if not new_slot or new_slot.centre_id != service_request.selected_centre_id:
-            raise HTTPException(status_code=404, detail="Visit slot not found for selected centre")
-        if not new_slot.is_active:
-            raise HTTPException(status_code=409, detail="Visit slot is inactive")
-        if new_slot.booked_count >= new_slot.capacity:
-            raise HTTPException(status_code=409, detail="Visit slot is full")
-
-        new_slot.booked_count += 1
-        interaction.slot_id = new_slot.id
-        interaction.status = "SCHEDULED"
-        interaction.scheduled_at = datetime.combine(
-            new_slot.slot_date, new_slot.start_time, tzinfo=UTC
+        if body.slot_date is None or body.start_time is None or body.attending_staff_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="slot_date, start_time, and attending_staff_id are required to reschedule",
+            )
+        slot = _allot_visit_slot_for_interaction(
+            session=session,
+            service_request=service_request,
+            interaction=interaction,
+            actor_user=current_user,
+            slot_date=body.slot_date,
+            start_time=body.start_time,
+            attending_staff_id=body.attending_staff_id,
         )
-        interaction.scheduled_by_id = current_user.id
-        session.add(new_slot)
-        session.add(interaction)
         _perform_transition(
             session,
             service_request,
@@ -1460,10 +1580,10 @@ def manager_interaction_decision(
             "INTERACTION_SCHEDULED",
             RequestAction.INTERACTION_RESCHEDULED,
             note=body.reason
-            or f"Centre Manager rescheduled missed visit to {new_slot.slot_date} {new_slot.start_time}",
+            or f"Centre Manager rescheduled missed visit to {slot.slot_date} {slot.start_time}",
             notification_event="interaction_scheduled",
-            notification_title="Visit rescheduled by Centre Manager",
-            notification_body=f"Your visit has been rescheduled to {new_slot.slot_date} at {new_slot.start_time}.",
+            notification_title="CRITICAL: Visit rescheduled by Centre Manager",
+            notification_body=f"Your visit has been rescheduled to {slot.slot_date} at {slot.start_time}.",
         )
         log_audit(
             session,
@@ -1471,11 +1591,11 @@ def manager_interaction_decision(
             action="manager_reschedule_missed_visit",
             target_resource_type="ServiceRequest",
             target_resource_id=str(service_request.id),
-            details={"interaction_id": str(interaction.id), "new_slot_id": str(new_slot.id)},
+            details={"interaction_id": str(interaction.id), "slot_id": str(slot.id)},
         )
         session.commit()
         session.refresh(interaction)
-        return interaction
+        return _serialize_interaction(session, interaction)
 
     # decision == "CANCEL": treated as citizen cancellation at stage 3 (Ready for Visit)
     # applying 6.4 retention/refund rules.
@@ -1557,7 +1677,7 @@ def manager_interaction_decision(
     )
     session.commit()
     session.refresh(interaction)
-    return interaction
+    return _serialize_interaction(session, interaction)
 
 
 @router.get("/{request_id}/messages", response_model=list[RequestMessageResponse])
