@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { tVisit } from '../../utils/i18n';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { CheckCircle2, XCircle, ShieldCheck, ArrowLeft, Upload } from 'lucide-react';
 
 interface PublicVerifyData {
@@ -15,6 +15,7 @@ interface PublicVerifyData {
 }
 
 export function PublicVerifyPage() {
+  const { lang, toggleLang, t } = useLanguage();
   const { code: urlCode } = useParams<{ code?: string }>();
   const [code, setCode] = useState(urlCode || '');
   const [result, setResult] = useState<PublicVerifyData | null>(null);
@@ -59,14 +60,22 @@ export function PublicVerifyPage() {
   return (
     <div className="min-h-screen bg-mono-bg py-12 px-4">
       <div className="max-w-xl mx-auto space-y-6">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-mono-muted hover:text-mono-text">
-          <ArrowLeft size={16} /> Back to SAHAYA
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-mono-muted hover:text-mono-text">
+            <ArrowLeft size={16} /> Back to SAHAYA
+          </Link>
+          <button
+            onClick={toggleLang}
+            className="px-3 py-1 rounded-xl border border-mono-border bg-white text-xs font-semibold text-mono-text"
+          >
+            {lang === 'en' ? 'മലയാളം' : 'English'}
+          </button>
+        </div>
 
         <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 sm:p-8 space-y-5">
           <div className="flex items-center gap-2">
             <ShieldCheck size={22} className="text-emerald-700" />
-            <h1 className="text-2xl font-bold text-mono-text">{tVisit('public.verifyTitle')}</h1>
+            <h1 className="text-2xl font-bold text-mono-text">{t('public.verifyTitle')}</h1>
           </div>
 
           <form

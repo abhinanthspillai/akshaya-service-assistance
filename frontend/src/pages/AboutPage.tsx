@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
 import { ArrowLeft, Landmark, ShieldCheck, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export function AboutPage() {
   const navigate = useNavigate();
+  const { lang, toggleLang, t } = useLanguage();
 
   return (
     <div className="min-h-screen bg-white text-[#1D1D1F] font-sans selection:bg-[#1D1D1F] selection:text-white">
@@ -20,16 +22,22 @@ export function AboutPage() {
 
           <div className="flex items-center gap-3">
             <button
+              onClick={toggleLang}
+              className="px-3 py-1.5 rounded-xl border border-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+            >
+              {lang === 'en' ? 'മലയാളം' : 'English'}
+            </button>
+            <button
               onClick={() => navigate('/')}
               className="px-4 py-2 rounded-xl text-[14px] font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors flex items-center gap-1.5"
             >
-              <ArrowLeft size={16} /> Home
+              <ArrowLeft size={16} /> {t('landing.home')}
             </button>
             <button
               onClick={() => navigate('/login')}
               className="bg-[#1D1D1F] text-white px-5 py-2 rounded-xl text-[14px] font-semibold hover:bg-black transition-colors flex items-center gap-1.5"
             >
-              Login <ArrowRight size={16} />
+              {t('landing.login')} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -39,15 +47,15 @@ export function AboutPage() {
       <main className="max-w-5xl mx-auto px-6 py-16">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F] text-xs font-semibold tracking-wide mb-6">
           <Landmark size={14} />
-          About SAHAYA & Akshaya
+          {t('about.badge')}
         </div>
 
         <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#1D1D1F] mb-6 leading-tight">
-          Simplifying Civic & Government Services for Every Citizen
+          {t('about.heading')}
         </h1>
 
         <p className="text-[#6E6E73] text-lg sm:text-xl leading-relaxed mb-12 max-w-3xl">
-          SAHAYA is a unified digital service facilitation platform created to connect citizens directly with certified Akshaya Centres across Kerala, streamlining public service requests, document verification, and status monitoring.
+          {t('about.intro')}
         </p>
 
         {/* Pillars Grid */}
@@ -56,7 +64,7 @@ export function AboutPage() {
             <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-[#1D1D1F] mb-5 shadow-xs">
               <Landmark size={22} />
             </div>
-            <h2 className="text-xl font-bold mb-2 text-[#1D1D1F]">Official Akshaya Network</h2>
+            <h2 className="text-xl font-bold mb-2 text-[#1D1D1F]">{t('about.pillar1Title')}</h2>
             <p className="text-[#6E6E73] text-sm leading-relaxed">
               Direct connection with local certified Akshaya centres ensuring government-recognized document processing and transparent verification.
             </p>
@@ -66,7 +74,7 @@ export function AboutPage() {
             <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-[#1D1D1F] mb-5 shadow-xs">
               <ShieldCheck size={22} />
             </div>
-            <h2 className="text-xl font-bold mb-2 text-[#1D1D1F]">Secure & Private</h2>
+            <h2 className="text-xl font-bold mb-2 text-[#1D1D1F]">{t('about.pillar2Title')}</h2>
             <p className="text-[#6E6E73] text-sm leading-relaxed">
               Your personal identity files and sensitive documents are protected with high-level encryption and accessed only by authorized centre staff.
             </p>
@@ -76,7 +84,7 @@ export function AboutPage() {
             <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-[#1D1D1F] mb-5 shadow-xs">
               <CheckCircle2 size={22} />
             </div>
-            <h2 className="text-xl font-bold mb-2 text-[#1D1D1F]">Real-time Tracking</h2>
+            <h2 className="text-xl font-bold mb-2 text-[#1D1D1F]">{t('about.pillar3Title')}</h2>
             <p className="text-[#6E6E73] text-sm leading-relaxed">
               Know the exact status of your application at every milestone—from submission and document review to completion and certificate download.
             </p>
@@ -85,7 +93,7 @@ export function AboutPage() {
 
         {/* Story Section */}
         <div className="border-t border-[#E5E5EA] pt-12 space-y-6">
-          <h2 className="text-2xl font-bold text-[#1D1D1F]">Our Mission</h2>
+          <h2 className="text-2xl font-bold text-[#1D1D1F]">{t('about.missionTitle')}</h2>
           <p className="text-[#6E6E73] text-base leading-relaxed">
             The Akshaya project was conceived as one of the pioneer digital initiatives in Kerala to bring e-governance and digital literacy to grassroots communities. SAHAYA extends this vision by eliminating long waiting lines and administrative friction through a modern, digital-first application workflow.
           </p>

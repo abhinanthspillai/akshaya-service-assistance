@@ -104,6 +104,56 @@ export const TRANSLATIONS: Record<string, { en: string; ml: string }> = {
     en: 'Not enough data yet (minimum 5 completed requests required).',
     ml: 'മതിയായ ഡാറ്റ ഇതുവരെ ലഭ്യമല്ല.',
   },
+
+  // Landing Page
+  'landing.home': { en: 'Home', ml: 'ഹോം' },
+  'landing.services': { en: 'Services', ml: 'സേവനങ്ങൾ' },
+  'landing.howItWorks': { en: 'How it works', ml: 'പ്രവർത്തനരീതി' },
+  'landing.about': { en: 'About', ml: 'ഞങ്ങളെക്കുറിച്ച്' },
+  'landing.track': { en: 'Track Request', ml: 'അപേക്ഷ ട്രാക്ക് ചെയ്യുക' },
+  'landing.verify': { en: 'Verify Certificate', ml: 'സർട്ടിഫിക്കറ്റ് പരിശോധിക്കുക' },
+  'landing.register': { en: 'Register', ml: 'രജിസ്റ്റർ ചെയ്യുക' },
+  'landing.login': { en: 'Login', ml: 'ലോഗിൻ' },
+
+  // About Page
+  'about.badge': { en: 'About SAHAYA & Akshaya', ml: 'സഹായയും അക്ഷയയും' },
+  'about.heading': {
+    en: 'Simplifying Civic & Government Services for Every Citizen',
+    ml: 'ഓരോ പൗരനും സർക്കാർ സേവനങ്ങൾ ലളിതമാക്കുന്നു',
+  },
+  'about.intro': {
+    en: 'SAHAYA is a unified digital service facilitation platform created to connect citizens directly with certified Akshaya Centres across Kerala, streamlining public service requests, document verification, and status monitoring.',
+    ml: 'കേരളത്തിലെ അംഗീകൃത അക്ഷയ കേന്ദ്രങ്ങളുമായി പൗരന്മാരെ നേരിട്ട് ബന്ധിപ്പിക്കുന്ന ഏകീകൃത ഡിജിറ്റൽ സേവന പ്ലാറ്റ്‌ഫോമാണ് സഹായ.',
+  },
+  'about.pillar1Title': { en: 'Official Akshaya Network', ml: 'ഔദ്യോഗിക അക്ഷയ ശൃംഖല' },
+  'about.pillar2Title': { en: 'Secure & Private', ml: 'സുരക്ഷിതവും സ്വകാര്യവും' },
+  'about.pillar3Title': { en: 'Real-time Tracking', ml: 'തത്സമയ ട്രാക്കിംഗ്' },
+  'about.missionTitle': { en: 'Our Mission', ml: 'ഞങ്ങളുടെ ലക്ഷ്യം' },
+
+  // Auth
+  'auth.loginTitle': { en: 'Sign in to SAHAYA', ml: 'സഹായയിൽ സൈൻ ഇൻ ചെയ്യുക' },
+  'auth.registerTitle': { en: 'Create Citizen Account', ml: 'പൗരൻ അക്കൗണ്ട് തുറക്കുക' },
+  'auth.forgotPassword': { en: 'Forgot Password?', ml: 'പാസ്‌വേഡ് മറന്നോ?' },
+
+  // Status labels
+  'status.DRAFT': { en: 'Draft', ml: 'കരട്' },
+  'status.SUBMITTED': { en: 'Submitted', ml: 'സമർപ്പിച്ചു' },
+  'status.WAITING_FOR_CENTRE': {
+    en: 'Waiting for Akshaya Centre',
+    ml: 'അക്ഷയ കേന്ദ്രത്തിന്റെ അനുമതിക്കായി കാത്തിരിക്കുന്നു',
+  },
+  'status.ACCEPTED': { en: 'Accepted', ml: 'സ്വീകരിച്ചു' },
+  'status.UNDER_REVIEW': { en: 'Under Review', ml: 'പരിശോധനയിലാണ്' },
+  'status.CORRECTION_REQUIRED': { en: 'Correction Required', ml: 'തിരുത്തൽ ആവശ്യമാണ്' },
+  'status.INTERACTION_REQUIRED': { en: 'Interaction Required', ml: 'നേരിട്ടുള്ള സന്ദർശനം ആവശ്യമാണ്' },
+  'status.INTERACTION_SCHEDULED': { en: 'Interaction Scheduled', ml: 'സന്ദർശനം നിശ്ചയിച്ചു' },
+  'status.READY_FOR_PROCESSING': { en: 'Ready for Processing', ml: 'പ്രോസസ്സിംഗിന് തയ്യാർ' },
+  'status.PROCESSING': { en: 'Processing', ml: 'പ്രോസസ്സ് ചെയ്യുന്നു' },
+  'status.PAYMENT_PENDING': { en: 'Payment Pending', ml: 'പേയ്‌മെന്റ് ബാക്കിയുണ്ട്' },
+  'status.COMPLETED': { en: 'Completed', ml: 'പൂർത്തിയായി' },
+  'status.CLOSED': { en: 'Closed', ml: 'അടച്ചു' },
+  'status.CANCELLED': { en: 'Cancelled', ml: 'റദ്ദാക്കി' },
+  'status.UNABLE_TO_PROCEED': { en: 'Unable to Proceed', ml: 'മുന്നോട്ട് പോകാൻ കഴിയില്ല' },
 };
 
 export const VISIT_SLOT_TRANSLATIONS = TRANSLATIONS;

@@ -343,6 +343,19 @@ def list_centre_visit_slots(
     current_user: CurrentUser,
     slot_date: date | None = None,
 ) -> Any:
+    if current_user.role == "system_administrator":
+        pass
+    elif current_user.role == "centre_administrator":
+        admin = session.get(CentreAdministrator, current_user.id)
+        if not admin or admin.centre_id != centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for this centre")
+    elif current_user.role == "centre_employee":
+        emp = session.get(EmployeeProfile, current_user.id)
+        if not emp or emp.approval_status != "APPROVED" or emp.centre_id != centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for this centre")
+    else:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
     centre = session.get(AkshayaCentre, centre_id)
     if not centre:
         raise HTTPException(status_code=404, detail="Centre not found")

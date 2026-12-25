@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatStatus } from '../../utils/format';
 import { getStatusColorClass } from '../../utils/statusColors';
-import { tVisit } from '../../utils/i18n';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { Search, ShieldCheck, ArrowLeft } from 'lucide-react';
 
 interface PublicTrackData {
@@ -16,6 +16,7 @@ interface PublicTrackData {
 }
 
 export function PublicTrackPage() {
+  const { lang, toggleLang, t } = useLanguage();
   const { code: urlCode } = useParams<{ code?: string }>();
   const [code, setCode] = useState(urlCode || '');
   const [result, setResult] = useState<PublicTrackData | null>(null);
@@ -53,14 +54,22 @@ export function PublicTrackPage() {
   return (
     <div className="min-h-screen bg-mono-bg py-12 px-4">
       <div className="max-w-xl mx-auto space-y-6">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-mono-muted hover:text-mono-text">
-          <ArrowLeft size={16} /> Back to SAHAYA
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-mono-muted hover:text-mono-text">
+            <ArrowLeft size={16} /> Back to SAHAYA
+          </Link>
+          <button
+            onClick={toggleLang}
+            className="px-3 py-1 rounded-xl border border-mono-border bg-white text-xs font-semibold text-mono-text"
+          >
+            {lang === 'en' ? 'മലയാളം' : 'English'}
+          </button>
+        </div>
 
         <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 sm:p-8 space-y-5">
           <div className="flex items-center gap-2">
             <ShieldCheck size={22} className="text-mono-text" />
-            <h1 className="text-2xl font-bold text-mono-text">{tVisit('public.trackTitle')}</h1>
+            <h1 className="text-2xl font-bold text-mono-text">{t('public.trackTitle')}</h1>
           </div>
           <p className="text-xs text-mono-muted">
             Public tracking displays only service name, status, and timestamps. No personal data is shown.
@@ -72,7 +81,7 @@ export function PublicTrackPage() {
               <input
                 type="text"
                 required
-                placeholder={tVisit('public.trackPlaceholder')}
+                placeholder={t('public.trackPlaceholder')}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-mono-border text-sm font-mono"

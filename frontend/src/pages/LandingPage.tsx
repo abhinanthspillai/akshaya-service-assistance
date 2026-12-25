@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Search,
   FileText,
@@ -17,6 +18,7 @@ import {
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const { lang, toggleLang, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<'home' | 'services' | 'how-it-works'>('home');
 
   return (
@@ -39,42 +41,60 @@ export function LandingPage() {
               onClick={() => { setActiveSection('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               className={`px-4 py-1.5 rounded-full transition-colors ${activeSection === 'home' ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'hover:text-[#1D1D1F]'}`}
             >
-              Home
+              {t('landing.home')}
             </a>
             <a 
               href="#services" 
               onClick={() => setActiveSection('services')}
               className={`px-4 py-1.5 rounded-full transition-colors ${activeSection === 'services' ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'hover:text-[#1D1D1F]'}`}
             >
-              Services
+              {t('landing.services')}
             </a>
             <a 
               href="#how-it-works" 
               onClick={() => setActiveSection('how-it-works')}
               className={`px-4 py-1.5 rounded-full transition-colors ${activeSection === 'how-it-works' ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'hover:text-[#1D1D1F]'}`}
             >
-              How it works
+              {t('landing.howItWorks')}
             </a>
             <button 
               onClick={() => navigate('/about')}
               className="px-4 py-1.5 rounded-full hover:text-[#1D1D1F] transition-colors cursor-pointer"
             >
-              About
+              {t('landing.about')}
+            </button>
+            <button
+              onClick={() => navigate('/track')}
+              className="px-4 py-1.5 rounded-full hover:text-[#1D1D1F] transition-colors cursor-pointer"
+            >
+              {t('landing.track')}
+            </button>
+            <button
+              onClick={() => navigate('/verify')}
+              className="px-4 py-1.5 rounded-full hover:text-[#1D1D1F] transition-colors cursor-pointer"
+            >
+              {t('landing.verify')}
             </button>
           </div>
 
           <div className="flex items-center gap-3">
             <button
+              onClick={toggleLang}
+              className="px-3 py-1.5 rounded-xl border border-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+            >
+              {lang === 'en' ? 'മലയാളം' : 'English'}
+            </button>
+            <button
               onClick={() => navigate('/register')}
               className="px-4 py-2 rounded-xl text-[14px] font-semibold text-mono-text hover:bg-mono-surface transition-colors"
             >
-              Register
+              {t('landing.register')}
             </button>
             <button
               onClick={() => navigate('/login')}
               className="bg-[#1D1D1F] text-white px-5 py-2 rounded-xl text-[14px] font-semibold hover:bg-black transition-colors flex items-center gap-1.5"
             >
-              Login <ArrowRight size={16} />
+              {t('landing.login')} <ArrowRight size={16} />
             </button>
           </div>
         </div>

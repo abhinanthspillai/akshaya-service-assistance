@@ -20,6 +20,7 @@ This repository includes `netlify.toml` (frontend) and `render.yaml` (backend).
    - `SUPABASE_STORAGE_BUCKET` = `sahaya-private-docs`
 3. Deploy. Render will run `pip install -r requirements.txt && alembic upgrade head` and start Uvicorn.
 4. Verify `https://<your-render-service>.onrender.com/health` returns `200 OK`.
+5. **Daily Reminders Cron (Optional)**: Configure a Render Cron Job to call `POST https://<your-render-service>.onrender.com/api/v1/analytics/reminders/run` once daily with a System Administrator bearer token.
 
 ## 3. Netlify (React + Vite Frontend)
 1. Create a new site in [Netlify](https://netlify.com) from this GitHub repo (`netlify.toml` is pre-configured with `base: frontend`, `publish: dist`, and SPA fallback).
