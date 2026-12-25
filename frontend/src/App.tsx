@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { LanguageProvider } from './contexts/LanguageContext';
 import { AuthContainer } from './pages/auth/AuthContainer';
 import { ForgotPassword } from './pages/auth/ForgotPassword';
 import { AppLayout } from './components/layout/AppLayout';
@@ -122,6 +123,7 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
  return (
+ <LanguageProvider>
  <AuthProvider>
  <BrowserRouter>
  <Routes>
@@ -171,5 +173,6 @@ export default function App() {
  </Routes>
  </BrowserRouter>
  </AuthProvider>
+ </LanguageProvider>
  );
 }
