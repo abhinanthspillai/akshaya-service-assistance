@@ -285,3 +285,43 @@ def test_audit_escalations_notifications_and_tickets_permissions(
         ).status_code
         == 403
     )
+
+
+def test_stable_error_codes_on_common_failures(client: TestClient, db_session: Session) -> None:
+    actors = _setup_actors(db_session)
+    h_cit = _login(client, actors["cit_1"].email, "Pass123!")
+    h_sys = _login(client, actors["sysadmin"].email, "Pass123!")
+
+    # 401 login failure
+    r_401 = client.post(
+        "/api/v1/auth/login",
+        data={"username": actors["cit_1"].email, "password": "wrong-password"},
+    )
+    assert r_401.status_code == 401
+    assert r_401.json()["error_code"] == "AUTH_INVALID_CREDENTIALS"
+
+    # 422 validation failure
+    r_422 = client.post("/api/v1/auth/register", json={"email": "not-an-email"})
+    assert r_422.status_code == 422
+    assert r_422.json()["error_code"] == "VALIDATION_ERROR"
+
+    # 403 forbidden
+    r_403 = client.get("/api/v1/audit/", headers=h_cit)
+    assert r_403.status_code == 403
+    assert r_403.json()["error_code"] == "FORBIDDEN"
+
+    # 404 not found
+    r_404 = client.get("/api/v1/public/track/NONEXISTENT-CODE-999")
+    assert r_404.status_code == 404
+    assert r_404.json()["error_code"] == "TRACKING_NOT_FOUND"
+
+    # 409 conflict (duplicate centre code)
+    dup_payload = {
+        "name": "Dup Centre",
+        "code": actors["centre_a"].code,
+        "address_text": "Addr",
+        "district": "Ernakulam",
+    }
+    r_409 = client.post("/api/v1/centres/", json=dup_payload, headers=h_sys)
+    assert r_409.status_code == 409
+    assert r_409.json()["error_code"] == "CONFLICT"

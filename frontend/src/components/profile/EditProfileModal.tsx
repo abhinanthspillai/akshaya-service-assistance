@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,7 +14,7 @@ interface EditProfileModalProps {
 }
 
 export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfileModalProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { user, refreshUser } = useAuth();
   
   const [formData, setFormData] = useState({
@@ -60,7 +61,7 @@ export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfi
       onClose();
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setError(anyErr.response?.data?.detail || 'Failed to update profile');
+      setError(translateApiError(anyErr, 'err.updateProfileFailed', lang));
     } finally {
       setIsSubmitting(false);
     }

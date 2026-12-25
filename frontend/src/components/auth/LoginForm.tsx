@@ -51,7 +51,7 @@ export function LoginForm() {
  } else if (e.response.status === 401) {
  setError(t('err.invalidCredentials'));
  } else {
- setError('An unexpected error occurred. Please try again.');
+ setError(t('err.unexpectedRetry'));
  }
  } finally {
  setIsLoading(false);

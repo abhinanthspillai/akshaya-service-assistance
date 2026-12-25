@@ -4,7 +4,7 @@ import { api } from '../../lib/api';
 import { Loader2, ArrowLeft, MapPin, Upload, FileText, CalendarClock, MessageSquare, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
 import { getStatusColorClass } from '../../utils/statusColors';
-import { tVisit } from '../../utils/i18n';
+import { tVisit, translateApiError } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -112,7 +112,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function RequestDetail() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
  const { id } = useParams<{ id: string }>();
  const [request, setRequest] = useState<ServiceRequest | null>(null);
  const [requirements, setRequirements] = useState<ServiceRequirement[]>([]);
@@ -331,7 +331,7 @@ export function RequestDetail() {
               setRequest(reqRes.data);
             } catch (err: unknown) {
               const anyErr = err as { response?: { data?: { detail?: string } } };
-              setError(anyErr.response?.data?.detail || 'Payment verification failed.');
+              setError(translateApiError(anyErr, 'err.paymentVerifyFailed', lang));
             } finally {
               setIsProcessingPayment(false);
             }
@@ -369,7 +369,7 @@ export function RequestDetail() {
       }
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setError(anyErr.response?.data?.detail || 'Failed to initiate payment.');
+      setError(translateApiError(anyErr, 'err.initiatePaymentFailed', lang));
       setIsProcessingPayment(false);
     }
   };
@@ -391,7 +391,7 @@ export function RequestDetail() {
  setInteractions((current) => current.map((item) => item.id === interactionId ? res.data : item));
  await fetchData();
  } catch (err: any) {
- setError(err?.response?.data?.detail || 'Failed to postpone visit slot.');
+ setError(translateApiError(err, 'err.postponeSlotFailed', lang));
  }
  };
 
@@ -945,7 +945,7 @@ export function RequestDetail() {
  });
  setRatingData(res.data);
  } catch (err: any) {
- setError(err?.response?.data?.detail || 'Failed to submit rating.');
+ setError(translateApiError(err, 'err.submitRatingFailed', lang));
  }
  }}
  className="space-y-3 max-w-md"

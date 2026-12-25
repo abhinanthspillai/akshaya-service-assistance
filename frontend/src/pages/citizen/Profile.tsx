@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useState, useRef } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { User, MapPin, FileText, Trash2, Edit2, Loader2 } from 'lucide-react';
@@ -7,7 +8,7 @@ import { EditProfileModal, ProfileEditSection } from '../../components/profile/E
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export function Profile() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { user, refreshUser } = useAuth();
   const [photoError, setPhotoError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -59,7 +60,7 @@ export function Profile() {
       await refreshUser();
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setPhotoError(anyErr.response?.data?.detail || 'Failed to remove photo');
+      setPhotoError(translateApiError(anyErr, 'err.removePhotoFailed', lang));
     }
   };
 

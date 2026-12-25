@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useState, useEffect, useMemo } from 'react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -33,7 +34,7 @@ export interface CentreEmployee {
 }
 
 export function CentreEmployees() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { user } = useAuth();
   const [employees, setEmployees] = useState<CentreEmployee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,7 +80,7 @@ export function CentreEmployees() {
       const res = await api.get<CentreEmployee[]>('/staff/employees');
       setEmployees(res.data || []);
     } catch {
-      setError('Failed to fetch centre staff directory.');
+      setError(t('err.fetchStaffFailed'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -108,7 +109,7 @@ export function CentreEmployees() {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to update account status.');
+      setError(translateApiError(e, 'err.updateAccountStatusFailed', lang));
     } finally {
       setProcessingUserId(null);
     }
@@ -133,7 +134,7 @@ export function CentreEmployees() {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to update availability.');
+      setError(translateApiError(e, 'err.updateAvailabilityFailed', lang));
     } finally {
       setProcessingUserId(null);
     }
@@ -182,7 +183,7 @@ export function CentreEmployees() {
       fetchEmployees(true);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setOnboardError(e.response?.data?.detail || 'Failed to onboard operator.');
+      setOnboardError(translateApiError(e, 'err.onboardOperatorFailed', lang));
     } finally {
       setIsOnboarding(false);
     }
@@ -222,7 +223,7 @@ export function CentreEmployees() {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setEditError(e.response?.data?.detail || 'Failed to update operator capacity.');
+      setEditError(translateApiError(e, 'err.updateCapacityFailed', lang));
     } finally {
       setIsSavingEdit(false);
     }

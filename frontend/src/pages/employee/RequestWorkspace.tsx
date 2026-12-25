@@ -22,7 +22,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
-import { tVisit } from '../../utils/i18n';
+import { tVisit, translateApiError } from '../../utils/i18n';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceRequest {
@@ -152,7 +152,7 @@ interface CitizenDetails {
 }
 
 export function RequestWorkspace() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -281,7 +281,7 @@ export function RequestWorkspace() {
       setError('');
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to load request workspace.');
+      setError(translateApiError(err, 'err.loadWorkspaceFailed', lang));
     } finally {
       setIsLoading(false);
     }
@@ -367,7 +367,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to accept and start review.');
+      setError(translateApiError(err, 'err.acceptReviewFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -382,7 +382,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to approve all documents.');
+      setError(translateApiError(err, 'err.approveAllDocsFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -397,7 +397,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to mark ready and start processing.');
+      setError(translateApiError(err, 'err.markReadyFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -413,7 +413,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to request OTP.');
+      setError(translateApiError(err, 'err.requestOtpFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -452,7 +452,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to approve document.');
+      setError(translateApiError(err, 'err.approveDocFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -473,7 +473,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to submit correction review.');
+      setError(translateApiError(err, 'err.correctionReviewFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -496,7 +496,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to require interaction.');
+      setError(translateApiError(err, 'err.requireInteractionFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -519,7 +519,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to allot visit slot.');
+      setError(translateApiError(err, 'err.allotSlotFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -537,7 +537,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to record interaction outcome.');
+      setError(translateApiError(err, 'err.recordOutcomeFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -552,7 +552,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to request payment.');
+      setError(translateApiError(err, 'err.requestPaymentFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -574,7 +574,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      const msg = err.response?.data?.detail || 'Failed to complete request.';
+      const msg = translateApiError(err, 'err.completeRequestFailed', lang);
       setError(msg);
     } finally {
       setIsActionLoading(false);
@@ -595,7 +595,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to mark unable to proceed.');
+      setError(translateApiError(err, 'err.unableProceedFailed', lang));
     } finally {
       setIsActionLoading(false);
     }

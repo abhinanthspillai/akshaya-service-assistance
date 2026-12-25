@@ -1132,6 +1132,214 @@ export const TRANSLATIONS: Record<string, { en: string; ml: string }> = {
     en: '+14.8% volume this week',
     ml: 'ഈ ആഴ്ച +14.8% വർദ്ധനവ്',
   },
+
+  // Stable backend error codes
+  'err.code.AUTH_INVALID_CREDENTIALS': {
+    en: 'Invalid email or password',
+    ml: 'തെറ്റായ ഇമെയിൽ അല്ലെങ്കിൽ പാസ്‌വേഡ്',
+  },
+  'err.code.AUTH_INACTIVE_USER': {
+    en: 'Your account is inactive or pending approval.',
+    ml: 'നിങ്ങളുടെ അക്കൗണ്ട് സജീവമല്ല അല്ലെങ്കിൽ അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു.',
+  },
+  'err.code.VALIDATION_ERROR': {
+    en: 'Please check the highlighted fields and try again.',
+    ml: 'ദയവായി നൽകിയ വിവരങ്ങൾ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+  },
+  'err.code.UNAUTHORIZED': {
+    en: 'Please sign in to continue.',
+    ml: 'തുടരുന്നതിന് ദയവായി സൈൻ ഇൻ ചെയ്യുക.',
+  },
+  'err.code.FORBIDDEN': {
+    en: 'You do not have permission to perform this action.',
+    ml: 'ഈ നടപടി ചെയ്യാൻ നിങ്ങൾക്ക് അനുമതിയില്ല.',
+  },
+  'err.code.NOT_FOUND': {
+    en: 'The requested record could not be found.',
+    ml: 'ആവശ്യപ്പെട്ട വിവരം കണ്ടെത്താനായില്ല.',
+  },
+  'err.code.CONFLICT': {
+    en: 'This action conflicts with the current state or an existing record.',
+    ml: 'നിലവിലെ അവസ്ഥയുമായോ രേഖയുമായോ ഈ നടപടി പൊരുത്തപ്പെടുന്നില്ല.',
+  },
+  'err.code.RATE_LIMITED': {
+    en: 'Too many requests. Please wait a moment and try again.',
+    ml: 'കൂടുതൽ അഭ്യർത്ഥനകൾ അയച്ചു. അല്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക.',
+  },
+  'err.code.BAD_REQUEST': {
+    en: 'Invalid request. Please check your input.',
+    ml: 'അസാധുവായ അഭ്യർത്ഥന. ദയവായി വിവരങ്ങൾ പരിശോധിക്കുക.',
+  },
+  'err.code.BAD_GATEWAY': {
+    en: 'External service is temporarily unavailable. Please try again.',
+    ml: 'ബാഹ്യ സേവനം താൽക്കാലികമായി ലഭ്യമല്ല. വീണ്ടും ശ്രമിക്കുക.',
+  },
+  'err.code.INTERNAL_ERROR': {
+    en: 'A server error occurred. Please try again later.',
+    ml: 'സെർവറിൽ പിശക് സംഭവിച്ചു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.',
+  },
+  'err.code.EMP_MAX_CAPACITY': {
+    en: 'Employee is currently at maximum active request capacity.',
+    ml: 'ജീവനക്കാരൻ നിലവിൽ പരമാവധി അപേക്ഷാ ശേഷിയിൽ എത്തിയിരിക്കുന്നു.',
+  },
+  'err.code.VISIT_POSTPONE_LIMIT': {
+    en: 'Maximum postponement limit reached for this visit.',
+    ml: 'ഈ സന്ദർശനത്തിനുള്ള പരമാവധി മാറ്റിവെക്കൽ പരിധി എത്തിയിരിക്കുന്നു.',
+  },
+  'err.code.TRACKING_NOT_FOUND': {
+    en: 'Tracking code not found.',
+    ml: 'ട്രാക്കിംഗ് കോഡ് കണ്ടെത്തിയില്ല.',
+  },
+  'err.code.VERIFY_NOT_FOUND': {
+    en: 'Verification code not found.',
+    ml: 'പരിശോധനാ കോഡ് കണ്ടെത്തിയില്ല.',
+  },
+  'err.code.EMAIL_ALREADY_REGISTERED': {
+    en: 'This email address is already registered.',
+    ml: 'ഈ ഇമെയിൽ വിലാസം ഇതിനകം രജിസ്റ്റർ ചെയ്തിട്ടുണ്ട്.',
+  },
+
+  // Remaining UI error fallbacks
+  'err.unexpectedRetry': {
+    en: 'An unexpected error occurred. Please try again.',
+    ml: 'അപ്രതീക്ഷിതമായ ഒരു പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കുക.',
+  },
+  'err.approveAccountFailed': {
+    en: 'Failed to approve account request.',
+    ml: 'അക്കൗണ്ട് അഭ്യർത്ഥന അംഗീകരിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.rejectAccountFailed': {
+    en: 'Failed to reject account request.',
+    ml: 'അക്കൗണ്ട് അഭ്യർത്ഥന നിരസിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.submitOtpFailed': {
+    en: 'Failed to submit OTP. Please try again.',
+    ml: 'OTP സമർപ്പിക്കുന്നതിൽ പരാജയപ്പെട്ടു. വീണ്ടും ശ്രമിക്കുക.',
+  },
+  'err.chatUnavailable': {
+    en: 'Chat is not available for this request.',
+    ml: 'ഈ അപേക്ഷയ്ക്ക് ചാറ്റ് ലഭ്യമല്ല.',
+  },
+  'err.loadMessagesFailed': {
+    en: 'Failed to load messages.',
+    ml: 'സന്ദേശങ്ങൾ ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.updateProfileFailed': {
+    en: 'Failed to update profile',
+    ml: 'പ്രൊഫൈൽ പുതുക്കുന്നതിൽ പരാജയപ്പെട്ടു',
+  },
+  'err.saveSlotSettingsFailed': {
+    en: 'Failed to save slot settings.',
+    ml: 'സ്ലോട്ട് ക്രമീകരണങ്ങൾ സംരക്ഷിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.fetchStaffFailed': {
+    en: 'Failed to fetch centre staff directory.',
+    ml: 'കേന്ദ്ര ജീവനക്കാരുടെ പട്ടിക ലഭ്യമാക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.updateAccountStatusFailed': {
+    en: 'Failed to update account status.',
+    ml: 'അക്കൗണ്ട് നില പുതുക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.updateAvailabilityFailed': {
+    en: 'Failed to update availability.',
+    ml: 'ലഭ്യത പുതുക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.onboardOperatorFailed': {
+    en: 'Failed to onboard operator.',
+    ml: 'ഓപ്പറേറ്ററെ ചേർക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.updateCapacityFailed': {
+    en: 'Failed to update operator capacity.',
+    ml: 'ഓപ്പറേറ്റർ ശേഷി പുതുക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.loadCentreQueueFailed': {
+    en: 'Failed to load centre work queue.',
+    ml: 'കേന്ദ്രത്തിലെ അപേക്ഷാ ക്യൂ ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.reassignFailed': {
+    en: 'Failed to reassign application.',
+    ml: 'അപേക്ഷ പുനർനിയോഗിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.fetchCentresFailed': {
+    en: 'Failed to fetch Akshaya centres directory. Please check network connection.',
+    ml: 'അക്ഷയ കേന്ദ്രങ്ങളുടെ പട്ടിക ലഭ്യമാക്കുന്നതിൽ പരാജയപ്പെട്ടു. നെറ്റ്‌വർക്ക് പരിശോധിക്കുക.',
+  },
+  'err.paymentVerifyFailed': {
+    en: 'Payment verification failed.',
+    ml: 'പേയ്‌മെന്റ് പരിശോധന പരാജയപ്പെട്ടു.',
+  },
+  'err.paymentFailedCancelled': {
+    en: 'Payment failed or cancelled.',
+    ml: 'പേയ്‌മെന്റ് പരാജയപ്പെട്ടു അല്ലെങ്കിൽ റദ്ദാക്കി.',
+  },
+  'err.initiatePaymentFailed': {
+    en: 'Failed to initiate payment.',
+    ml: 'പേയ്‌മെന്റ് ആരംഭിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.postponeSlotFailed': {
+    en: 'Failed to postpone visit slot.',
+    ml: 'സന്ദർശന സമയം മാറ്റിവെക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.submitRatingFailed': {
+    en: 'Failed to submit rating.',
+    ml: 'റേറ്റിംഗ് സമർപ്പിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.removePhotoFailed': {
+    en: 'Failed to remove photo',
+    ml: 'ഫോട്ടോ നീക്കം ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു',
+  },
+  'err.loadWorkspaceFailed': {
+    en: 'Failed to load request workspace.',
+    ml: 'അപേക്ഷാ വർക്ക്‌സ്‌പേസ് ലോഡ് ചെയ്യുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.acceptReviewFailed': {
+    en: 'Failed to accept and start review.',
+    ml: 'അപേക്ഷ സ്വീകരിച്ച് പരിശോധന ആരംഭിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.approveAllDocsFailed': {
+    en: 'Failed to approve all documents.',
+    ml: 'എല്ലാ രേഖകളും അംഗീകരിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.markReadyFailed': {
+    en: 'Failed to mark ready and start processing.',
+    ml: 'പ്രോസസ്സിംഗിന് തയ്യാറായി അടയാളപ്പെടുത്തുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.requestOtpFailed': {
+    en: 'Failed to request OTP.',
+    ml: 'OTP അഭ്യർത്ഥിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.approveDocFailed': {
+    en: 'Failed to approve document.',
+    ml: 'രേഖ അംഗീകരിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.correctionReviewFailed': {
+    en: 'Failed to submit correction review.',
+    ml: 'തിരുത്തൽ അവലോകനം സമർപ്പിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.requireInteractionFailed': {
+    en: 'Failed to require interaction.',
+    ml: 'സന്ദർശനം ആവശ്യപ്പെടുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.allotSlotFailed': {
+    en: 'Failed to allot visit slot.',
+    ml: 'സന്ദർശന സ്ലോട്ട് അനുവദിക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.recordOutcomeFailed': {
+    en: 'Failed to record interaction outcome.',
+    ml: 'സന്ദർശന ഫലം രേഖപ്പെടുത്തുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.requestPaymentFailed': {
+    en: 'Failed to request payment.',
+    ml: 'പേയ്‌മെന്റ് ആവശ്യപ്പെടുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.completeRequestFailed': {
+    en: 'Failed to complete request.',
+    ml: 'അപേക്ഷ പൂർത്തിയാക്കുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
+  'err.unableProceedFailed': {
+    en: 'Failed to mark unable to proceed.',
+    ml: 'മുന്നോട്ട് പോകാൻ കഴിയില്ലെന്ന് അടയാളപ്പെടുത്തുന്നതിൽ പരാജയപ്പെട്ടു.',
+  },
 };
 
 export const VISIT_SLOT_TRANSLATIONS = TRANSLATIONS;
@@ -1142,4 +1350,49 @@ export function t(key: string, lang: SupportedLang = 'en'): string {
 
 export function tVisit(key: string, lang: SupportedLang = 'en'): string {
   return t(key, lang);
+}
+
+const STATUS_TO_ERROR_KEY: Record<number, string> = {
+  400: 'err.code.BAD_REQUEST',
+  401: 'err.code.UNAUTHORIZED',
+  403: 'err.code.FORBIDDEN',
+  404: 'err.code.NOT_FOUND',
+  409: 'err.code.CONFLICT',
+  422: 'err.code.VALIDATION_ERROR',
+  429: 'err.code.RATE_LIMITED',
+  502: 'err.code.BAD_GATEWAY',
+};
+
+export function translateApiError(
+  err: unknown,
+  fallbackKey: string,
+  lang: SupportedLang = 'en'
+): string {
+  const axiosErr = err as {
+    response?: {
+      status?: number;
+      data?: { error_code?: string; detail?: unknown };
+    };
+  };
+  const code = axiosErr?.response?.data?.error_code;
+  if (code) {
+    const codeKey = `err.code.${code}`;
+    if (codeKey in TRANSLATIONS) {
+      return t(codeKey, lang);
+    }
+  }
+  const status = axiosErr?.response?.status;
+  if (status && status in STATUS_TO_ERROR_KEY) {
+    return t(STATUS_TO_ERROR_KEY[status], lang);
+  }
+  if (status && status >= 500) {
+    return t('err.code.INTERNAL_ERROR', lang);
+  }
+  if (lang === 'en') {
+    const detail = axiosErr?.response?.data?.detail;
+    if (typeof detail === 'string' && detail.trim()) {
+      return detail;
+    }
+  }
+  return t(fallbackKey, lang);
 }

@@ -15,7 +15,7 @@ import { AccountRequestsSection } from '../../components/admin/AccountRequestsSe
 import { api } from '../../lib/api';
 import { formatStatus } from '../../utils/format';
 import { getStatusColorClass } from '../../utils/statusColors';
-import { tVisit } from '../../utils/i18n';
+import { tVisit, translateApiError } from '../../utils/i18n';
 import clsx from 'clsx';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -64,7 +64,7 @@ interface CentreInfo {
 }
 
 export function CentreAdminDashboard() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -251,7 +251,7 @@ export function CentreAdminDashboard() {
       });
       setSlotMsg('Slot settings saved.');
     } catch (err: any) {
-      setSlotMsg(err?.response?.data?.detail || 'Failed to save slot settings.');
+      setSlotMsg(translateApiError(err, 'err.saveSlotSettingsFailed', lang));
     }
   };
 

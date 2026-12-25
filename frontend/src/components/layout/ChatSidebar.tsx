@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { MessageSquare, X, ChevronLeft, Send, AlertCircle, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -35,7 +36,7 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     return sessionStorage.getItem('sahaya_chat_open') === 'true';
@@ -89,7 +90,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
         setActiveConversationId(conv.id);
       } catch (err: unknown) {
         const anyErr = err as { response?: { data?: { detail?: string } } };
-        setErrorMessage(anyErr.response?.data?.detail || 'Chat is not available for this request.');
+        setErrorMessage(translateApiError(anyErr, 'err.chatUnavailable', lang));
       }
     };
 
@@ -147,7 +148,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
       markAsRead(convId);
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setErrorMessage(anyErr.response?.data?.detail || 'Failed to load messages.');
+      setErrorMessage(translateApiError(anyErr, 'err.loadMessagesFailed', lang));
     } finally {
       if (isInitial) setIsLoadingMessages(false);
     }
@@ -229,7 +230,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
       fetchConversations();
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setErrorMessage(anyErr.response?.data?.detail || 'Failed to send message.');
+      setErrorMessage(translateApiError(anyErr, 'err.sendMessageFailed', lang));
     } finally {
       setIsSending(false);
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { TRANSLATIONS, t } from './i18n';
+import { TRANSLATIONS, t, translateApiError } from './i18n';
 
 function collectTsxFiles(dir: string): string[] {
   const out: string[] = [];
@@ -103,5 +103,54 @@ describe('i18n & Malayalam translations', () => {
 
     expect(missingKeys).toEqual([]);
     expect(hardcodedStrings).toEqual([]);
+  });
+
+  it('maps stable API error codes and HTTP statuses to translated EN and ML messages', () => {
+    const cases = [
+      {
+        err: { response: { status: 401, data: { error_code: 'AUTH_INVALID_CREDENTIALS' } } },
+        fallback: 'err.unexpectedRetry',
+        key: 'err.code.AUTH_INVALID_CREDENTIALS',
+      },
+      {
+        err: { response: { status: 422, data: { error_code: 'VALIDATION_ERROR' } } },
+        fallback: 'err.unexpectedRetry',
+        key: 'err.code.VALIDATION_ERROR',
+      },
+      {
+        err: { response: { status: 403, data: { error_code: 'FORBIDDEN' } } },
+        fallback: 'err.unexpectedRetry',
+        key: 'err.code.FORBIDDEN',
+      },
+      {
+        err: { response: { status: 404, data: { error_code: 'NOT_FOUND' } } },
+        fallback: 'err.unexpectedRetry',
+        key: 'err.code.NOT_FOUND',
+      },
+      {
+        err: { response: { status: 409, data: { error_code: 'CONFLICT' } } },
+        fallback: 'err.unexpectedRetry',
+        key: 'err.code.CONFLICT',
+      },
+      {
+        err: { response: { status: 409, data: { error_code: 'EMP_MAX_CAPACITY' } } },
+        fallback: 'err.acceptReviewFailed',
+        key: 'err.code.EMP_MAX_CAPACITY',
+      },
+    ];
+
+    for (const c of cases) {
+      expect(translateApiError(c.err, c.fallback, 'en')).toBe(TRANSLATIONS[c.key].en);
+      expect(translateApiError(c.err, c.fallback, 'ml')).toBe(TRANSLATIONS[c.key].ml);
+    }
+
+    // Status-based fallback when error_code is absent
+    expect(translateApiError({ response: { status: 403 } }, 'err.unexpectedRetry', 'ml')).toBe(
+      TRANSLATIONS['err.code.FORBIDDEN'].ml
+    );
+    // Generic fallback when neither error_code nor status is present
+    expect(translateApiError(new Error('network'), 'err.unexpectedRetry', 'ml')).toBe(
+      TRANSLATIONS['err.unexpectedRetry'].ml
+    );
   });
 });

@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { CheckCircle2, XCircle, Loader2, ShieldCheck, UserCheck, AlertCircle } from 'lucide-react';
@@ -25,7 +26,7 @@ export function AccountRequestsSection({
   title = 'Pending Account Requests',
   onUpdateBadge,
 }: AccountRequestsSectionProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [requests, setRequests] = useState<AccountRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export function AccountRequestsSection({
       }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to approve account request.');
+      setError(translateApiError(e, 'err.approveAccountFailed', lang));
     } finally {
       setProcessingId(null);
     }
@@ -89,7 +90,7 @@ export function AccountRequestsSection({
       setRejectReason('');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to reject account request.');
+      setError(translateApiError(e, 'err.rejectAccountFailed', lang));
     } finally {
       setIsSubmittingReject(false);
     }

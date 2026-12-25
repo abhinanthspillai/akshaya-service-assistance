@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -33,7 +34,7 @@ export function PublicTrackPage() {
       const res = await api.get(`/public/track/${encodeURIComponent(trimmed)}`);
       setResult(res.data);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Tracking code not found.');
+      setError(translateApiError(err, 'err.code.TRACKING_NOT_FOUND', lang));
     } finally {
       setLoading(false);
     }

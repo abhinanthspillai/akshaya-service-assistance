@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useState, useEffect, useMemo } from 'react';
 import { api } from '../../lib/api';
 import {
@@ -63,7 +64,7 @@ const FILTER_PILLS = [
 ];
 
 export function CentreQueue() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
@@ -102,7 +103,7 @@ export function CentreQueue() {
         setEmployees([]);
       }
     } catch {
-      setError('Failed to load centre work queue.');
+      setError(t('err.loadCentreQueueFailed'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -132,7 +133,7 @@ export function CentreQueue() {
       fetchQueueData(true);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setReassignError(e.response?.data?.detail || 'Failed to reassign application.');
+      setReassignError(translateApiError(e, 'err.reassignFailed', lang));
     } finally {
       setIsSubmittingReassign(false);
     }

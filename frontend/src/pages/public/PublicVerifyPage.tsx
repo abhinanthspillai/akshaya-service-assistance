@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -34,7 +35,7 @@ export function PublicVerifyPage() {
       const res = await api.get(`/public/verify/${encodeURIComponent(trimmed)}`);
       setResult(res.data);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Verification code not found.');
+      setError(translateApiError(err, 'err.code.VERIFY_NOT_FOUND', lang));
     } finally {
       setLoading(false);
     }

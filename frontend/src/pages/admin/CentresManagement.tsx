@@ -99,7 +99,7 @@ export function CentresManagement() {
       const res = await api.get<Centre[]>('/centres/?active=false&limit=200');
       setCentres(res.data);
     } catch {
-      setError('Failed to fetch Akshaya centres directory. Please check network connection.');
+      setError(t('err.fetchCentresFailed'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
