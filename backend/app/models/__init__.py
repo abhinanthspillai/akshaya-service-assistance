@@ -21,6 +21,7 @@ from app.models.service import (
 )
 from app.models.ticket import SupportTicket, TicketMessage
 from app.models.user import User
+from app.models.vault import FamilyMember, VaultDocument
 
 __all__ = [
     "AkshayaCentre",
@@ -53,4 +54,6 @@ __all__ = [
     "OtpRequest",
     "OTP_REQUEST_STATUS_VALUES",
     "AuditLog",
+    "FamilyMember",
+    "VaultDocument",
 ]

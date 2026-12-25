@@ -6,6 +6,7 @@ import { AxiosError } from 'axios';
 import clsx from 'clsx';
 import { DocumentUpload, type DocumentUploadStatus } from '../../components/documents/DocumentUpload';
 import { formatFee } from '../../utils/format';
+import { tVisit } from '../../utils/i18n';
 
 interface ServiceDetail {
   id: string;
@@ -68,12 +69,30 @@ export function NewRequest() {
   const [stagedFiles, setStagedFiles] = useState<Record<string, File>>({});
   const [docStatuses, setDocStatuses] = useState<Record<string, DocumentUploadStatus>>({});
   const [docErrors, setDocErrors] = useState<Record<string, string>>({});
+  const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; full_name: string; relationship: string }>>([]);
+  const [selectedFamilyMemberId, setSelectedFamilyMemberId] = useState<string>('');
+  const [vaultDocs, setVaultDocs] = useState<Array<{ id: string; document_type: string; original_filename: string; family_member_id: string | null }>>([]);
+  const [selectedVaultDocIds, setSelectedVaultDocIds] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
-        const serviceRes = await api.get(`/services/${id}`);
-        setService(serviceRes.data);
+        const [serviceRes, famRes, vaultRes] = await Promise.allSettled([
+          api.get(`/services/${id}`),
+          api.get('/family-members/'),
+          api.get('/vault/documents'),
+        ]);
+        if (serviceRes.status === 'fulfilled') {
+          setService(serviceRes.value.data);
+        } else {
+          setError('Failed to load service details.');
+        }
+        if (famRes.status === 'fulfilled') {
+          setFamilyMembers(famRes.value.data || []);
+        }
+        if (vaultRes.status === 'fulfilled') {
+          setVaultDocs(vaultRes.value.data?.items || []);
+        }
       } catch {
         setError('Failed to load service details.');
       } finally {
@@ -137,7 +156,10 @@ export function NewRequest() {
       let draftId = requestId;
       
       if (!draftId) {
-        const reqRes = await api.post('/requests/', { service_id: service.id });
+        const reqRes = await api.post('/requests/', {
+          service_id: service.id,
+          family_member_id: selectedFamilyMemberId || null,
+        });
         draftId = reqRes.data.id;
         setRequestId(draftId);
       }
@@ -329,6 +351,24 @@ export function NewRequest() {
             </div>
 
             <div className="space-y-8">
+              <div className="bg-mono-surface p-4 rounded-xl border border-mono-border">
+                <label className="block text-[11px] font-bold text-mono-muted uppercase tracking-wider mb-2">
+                  {tVisit('family.selectApplicant')}
+                </label>
+                <select
+                  value={selectedFamilyMemberId}
+                  onChange={(e) => setSelectedFamilyMemberId(e.target.value)}
+                  className="w-full rounded-xl border border-mono-border bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">{tVisit('family.selfApplicant')}</option>
+                  {familyMembers.map((fm) => (
+                    <option key={fm.id} value={fm.id}>
+                      {fm.full_name} ({fm.relationship})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {requiredDocs.length > 0 && (
                 <div>
                   <h3 className="text-[11px] font-bold text-mono-muted mb-4 uppercase tracking-wider">Required Documents</h3>
@@ -464,46 +504,87 @@ export function NewRequest() {
                 const errorMsg = docErrors[req.id];
 
                 return (
-                  <DocumentUpload
-                    key={req.id}
-                    requestId={requestId!}
-                    requirement={req}
-                    existingDocument={existingDoc}
-                    stagedFile={staged}
-                    uploadStatus={status}
-                    uploadErrorMessage={errorMsg}
-                    disabled={isProcessing}
-                    onSelectFile={(selectedFile) => {
-                      setStagedFiles(prev => ({ ...prev, [req.id]: selectedFile }));
-                      setDocStatuses(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                      setDocErrors(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                    }}
-                    onRemoveStagedFile={() => {
-                      setStagedFiles(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                      setDocStatuses(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                      setDocErrors(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                    }}
-                  />
+                  <div key={req.id} className="space-y-2">
+                    <DocumentUpload
+                      requestId={requestId!}
+                      requirement={req}
+                      existingDocument={existingDoc}
+                      stagedFile={staged}
+                      uploadStatus={status}
+                      uploadErrorMessage={errorMsg}
+                      disabled={isProcessing}
+                      onSelectFile={(selectedFile) => {
+                        setStagedFiles(prev => ({ ...prev, [req.id]: selectedFile }));
+                        setDocStatuses(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                        setDocErrors(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                      }}
+                      onRemoveStagedFile={() => {
+                        setStagedFiles(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                        setDocStatuses(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                        setDocErrors(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                      }}
+                    />
+                    {vaultDocs.length > 0 && requestId && (
+                      <div className="flex flex-col sm:flex-row gap-2 pl-2">
+                        <select
+                          value={selectedVaultDocIds[req.id] || ''}
+                          onChange={(e) => setSelectedVaultDocIds(prev => ({ ...prev, [req.id]: e.target.value }))}
+                          className="rounded-xl border border-mono-border bg-white px-3 py-1.5 text-xs flex-1"
+                        >
+                          <option value="">Choose from Private Vault...</option>
+                          {vaultDocs.map((vd) => (
+                            <option key={vd.id} value={vd.id}>
+                              {vd.document_type} — {vd.original_filename}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!selectedVaultDocIds[req.id] || isProcessing}
+                          onClick={async () => {
+                            const vdId = selectedVaultDocIds[req.id];
+                            if (!vdId || !requestId) return;
+                            setIsProcessing(true);
+                            try {
+                              await api.post(`/requests/${requestId}/documents/attach-from-vault`, {
+                                requirement_id: req.id,
+                                vault_document_id: vdId,
+                              });
+                              const docsRes = await api.get(`/requests/${requestId}/documents`);
+                              setDocuments(docsRes.data || []);
+                            } catch (err: any) {
+                              setDocErrors(prev => ({ ...prev, [req.id]: err?.response?.data?.detail || 'Failed to attach from vault' }));
+                            } finally {
+                              setIsProcessing(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-mono-text text-mono-bg text-xs font-semibold disabled:opacity-50"
+                        >
+                          {tVisit('vault.attachFromVault')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>

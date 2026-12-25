@@ -57,6 +57,38 @@ export const VISIT_SLOT_TRANSLATIONS: Record<string, { en: string; ml: string }>
     en: 'Save Settings',
     ml: 'ക്രമീകരണങ്ങൾ സേവ് ചെയ്യുക',
   },
+  'family.title': {
+    en: 'Family Profiles',
+    ml: 'കുടുംബാംഗങ്ങളുടെ പ്രൊഫൈലുകൾ',
+  },
+  'family.addMember': {
+    en: 'Add Family Member',
+    ml: 'കുടുംബാംഗത്തെ ചേർക്കുക',
+  },
+  'family.selectApplicant': {
+    en: 'Select Applicant',
+    ml: 'അപേക്ഷകനെ തിരഞ്ഞെടുക്കുക',
+  },
+  'family.selfApplicant': {
+    en: 'Myself (Account Holder)',
+    ml: 'ഞാൻ തന്നെ',
+  },
+  'vault.title': {
+    en: 'Private Document Vault',
+    ml: 'സ്വകാര്യ ഡോക്യുമെന്റ് വോൾട്ട്',
+  },
+  'vault.privateNotice': {
+    en: 'Private to you. Akshaya staff can only see copies you explicitly attach to a request.',
+    ml: 'നിങ്ങൾക്ക് മാത്രം കാണാവുന്നത്. അപേക്ഷയോടൊപ്പം ചേർക്കുന്ന പകർപ്പുകൾ മാത്രമേ സ്റ്റാഫിന് കാണാൻ കഴിയൂ.',
+  },
+  'vault.uploadDocument': {
+    en: 'Upload to Vault',
+    ml: 'വോൾട്ടിലേക്ക് അപ്‌ലോഡ് ചെയ്യുക',
+  },
+  'vault.attachFromVault': {
+    en: 'Attach from Vault',
+    ml: 'വോൾട്ടിൽ നിന്ന് ചേർക്കുക',
+  },
 };
 
 export function tVisit(key: string, lang: SupportedLang = 'en'): string {

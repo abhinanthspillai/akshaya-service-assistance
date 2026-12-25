@@ -31,7 +31,7 @@ from app.models.notification import Notification
 from app.models.otp import OtpRequest
 from app.models.output import CompletedOutput
 from app.models.payment import RequestPayment
-from app.models.profile import CentreAdministrator, EmployeeProfile
+from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 from app.models.request import ServiceRequest
 from app.models.service import (
     CentreSupportedService,
@@ -40,6 +40,8 @@ from app.models.service import (
     ServiceInteractionRequirement,
 )
 from app.models.user import User
+from app.models.vault import FamilyMember, VaultDocument
+from app.schemas.vault import AttachFromVaultRequest
 from app.schemas.document import (
     RequestDocumentResponse,
     RequestDocumentReviewCreate,
@@ -227,6 +229,30 @@ def create_request(
     if not service or not service.is_active:
         raise HTTPException(status_code=404, detail="Service not found or inactive")
 
+    applicant_snapshot: dict[str, Any] | None = None
+    if request_in.family_member_id is not None:
+        member = session.get(FamilyMember, request_in.family_member_id)
+        if not member:
+            raise HTTPException(status_code=404, detail="Family member not found")
+        if member.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Not authorized")
+        applicant_snapshot = {
+            "family_member_id": str(member.id),
+            "full_name": member.full_name,
+            "relationship": member.relationship,
+            "date_of_birth": str(member.date_of_birth) if member.date_of_birth else None,
+            "gender": member.gender,
+            "id_number_masked": member.id_number_masked,
+        }
+    else:
+        cit_profile = session.get(CitizenProfile, current_user.id)
+        if cit_profile:
+            applicant_snapshot = {
+                "full_name": cit_profile.full_name,
+                "relationship": "SELF",
+                "phone": cit_profile.phone,
+            }
+
     service_request = ServiceRequest(
         citizen_id=current_user.id,
         service_id=service.id,
@@ -234,6 +260,7 @@ def create_request(
         service_type_snapshot=service.service_type,
         service_name_snapshot=service.name,
         fee_snapshot=service.base_fee,
+        applicant_snapshot=applicant_snapshot,
     )
     session.add(service_request)
     session.commit()
@@ -259,7 +286,7 @@ def list_requests(
         stmt = stmt.where(ServiceRequest.citizen_id == current_user.id)
         stmt = stmt.where(ServiceRequest.is_archived_by_citizen.is_(False))
     elif current_user.role == "centre_employee":
-        from app.models.profile import CentreAdministrator, EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         employee = session.get(EmployeeProfile, current_user.id)
         if not employee:
@@ -356,7 +383,7 @@ def get_dashboard_stats(
 
     from sqlalchemy import func
 
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -444,7 +471,7 @@ def get_dashboard_needs_attention(
     current_user: CurrentUserEmployee,
 ) -> Any:
     from app.models.document import RequestDocument
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -523,7 +550,7 @@ def get_dashboard_recent_activity(
     session: SessionDep,
     current_user: CurrentUserEmployee,
 ) -> Any:
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -915,6 +942,133 @@ async def upload_request_document(
     return document
 
 
+@router.post(
+    "/{request_id}/documents/attach-from-vault",
+    response_model=RequestDocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def attach_vault_document_to_request(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: AttachFromVaultRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status not in {"DRAFT", "CORRECTION_REQUIRED"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Documents can be attached only while drafting or correcting a request",
+        )
+
+    vault_doc = session.get(VaultDocument, body.vault_document_id)
+    if not vault_doc:
+        raise HTTPException(status_code=404, detail="Vault document not found")
+    if vault_doc.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    requirement = session.scalar(
+        select(ServiceDocumentRequirement).where(
+            ServiceDocumentRequirement.id == body.requirement_id,
+            ServiceDocumentRequirement.service_id == service_request.service_id,
+            ServiceDocumentRequirement.is_active.is_(True),
+        )
+    )
+    if not requirement:
+        raise HTTPException(status_code=404, detail="Document requirement not found")
+
+    allowed_types = {allowed.mime_type for allowed in requirement.allowed_file_types}
+    if allowed_types and vault_doc.content_type not in allowed_types:
+        raise HTTPException(status_code=422, detail="Unsupported file type for this requirement")
+
+    max_size = requirement.max_file_size_bytes or get_settings().max_upload_size_bytes
+    if vault_doc.size_bytes > max_size:
+        raise HTTPException(status_code=413, detail="Vault document exceeds requirement size limit")
+
+    root = Path(get_settings().file_storage_path).resolve()
+    src_path = (root / vault_doc.storage_key).resolve()
+    if root not in src_path.parents or not src_path.is_file():
+        raise HTTPException(status_code=404, detail="Vault file not found in storage")
+    data = src_path.read_bytes()
+
+    now = datetime.now(tz=UTC)
+    existing_documents = session.scalars(
+        select(RequestDocument).where(
+            RequestDocument.request_id == request_id,
+            RequestDocument.requirement_id == body.requirement_id,
+            RequestDocument.is_current.is_(True),
+        )
+    ).all()
+    for existing_document in existing_documents:
+        existing_document.is_current = False
+        existing_document.replaced_at = now
+        session.add(existing_document)
+
+    latest_version = (
+        session.scalar(
+            select(RequestDocument.version)
+            .where(
+                RequestDocument.request_id == request_id,
+                RequestDocument.requirement_id == body.requirement_id,
+            )
+            .order_by(RequestDocument.version.desc())
+            .limit(1)
+        )
+        or 0
+    )
+    storage_key = _write_private_upload(
+        request_id=request_id,
+        original_filename=vault_doc.original_filename,
+        data=data,
+    )
+    document = RequestDocument(
+        request_id=request_id,
+        requirement_id=body.requirement_id,
+        uploaded_by_id=current_user.id,
+        storage_key=storage_key,
+        original_filename=vault_doc.original_filename,
+        content_type=vault_doc.content_type,
+        size_bytes=len(data),
+        sha256=sha256(data).hexdigest(),
+        version=latest_version + 1,
+        is_current=True,
+        uploaded_at=now,
+    )
+    session.add(document)
+
+    if service_request.status == "CORRECTION_REQUIRED":
+        session.flush()
+        pending_reupload = (
+            session.scalar(
+                select(func.count())
+                .select_from(RequestDocument)
+                .where(
+                    RequestDocument.request_id == request_id,
+                    RequestDocument.is_current.is_(True),
+                    RequestDocument.status == "REUPLOAD_REQUIRED",
+                )
+            )
+            or 0
+        )
+        if pending_reupload == 0:
+            _perform_transition(
+                session,
+                service_request,
+                current_user,
+                "UNDER_REVIEW",
+                RequestAction.SUBMIT_CORRECTION,
+                note="All replacements attached from vault.",
+            )
+
+    session.commit()
+    session.refresh(document)
+    return document
+
+
 @router.get("/{request_id}/documents/{document_id}/download")
 def download_request_document(
     request_id: UUID,
@@ -1274,7 +1428,7 @@ def schedule_request_interaction(
     body: ScheduleInteractionRequest,
 ) -> Any:
     if current_user.role == "centre_employee":
-        from app.models.profile import CentreAdministrator, EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.approval_status != "APPROVED":
@@ -1910,7 +2064,7 @@ def reassign_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     if current_user.role not in {"centre_administrator", "system_administrator"}:
         raise HTTPException(status_code=403, detail="Not authorized")
@@ -2055,7 +2209,7 @@ def list_request_payments(
         if service_request.citizen_id != current_user.id:
             raise HTTPException(status_code=403, detail="Not authorized")
     elif current_user.role == "centre_employee":
-        from app.models.profile import CentreAdministrator, EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.centre_id != service_request.selected_centre_id:
@@ -2149,7 +2303,7 @@ def _can_pay_for_request(current_user: User, service_request: ServiceRequest, se
     if current_user.role == "citizen":
         return service_request.citizen_id == current_user.id
     if current_user.role == "centre_employee":
-        from app.models.profile import CentreAdministrator, EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         return bool(emp and emp.centre_id == service_request.selected_centre_id)
@@ -2412,7 +2566,7 @@ def accept_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee or not employee.is_available:
@@ -2519,7 +2673,7 @@ def _verify_request_access(user: Any, service_request: ServiceRequest, session: 
     if user.role == "centre_employee":
         if service_request.status == "DRAFT":
             raise HTTPException(status_code=403, detail="Staff cannot access draft requests")
-        from app.models.profile import CentreAdministrator, EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         employee = session.get(EmployeeProfile, user.id)
         if not employee or employee.approval_status != "APPROVED":
@@ -2568,7 +2722,7 @@ def _verify_document_access(user: Any, service_request: ServiceRequest, session:
 def _verify_active_assignment(user: Any, service_request: ServiceRequest, session: Any) -> None:
     from datetime import UTC, datetime
 
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     if user.role == "system_administrator":
         return
@@ -2993,7 +3147,7 @@ def complete_request(
         raise HTTPException(status_code=403, detail="Not authorized")
 
     if current_user.role == "centre_employee":
-        from app.models.profile import CentreAdministrator, EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.approval_status != "APPROVED":
@@ -3156,7 +3310,7 @@ def accept_and_start_review_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee or not employee.is_available:
