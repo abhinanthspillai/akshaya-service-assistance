@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { Loader2, AlertTriangle, UserCheck } from 'lucide-react';
 import { AccountRequestsSection } from '../../components/admin/AccountRequestsSection';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 
 interface Escalation {
@@ -29,6 +30,7 @@ interface Employee {
 }
 
 export function Escalations() {
+  const { t } = useLanguage();
   const [escalations, setEscalations] = useState<Escalation[]>([]);
   const [requests, setRequests] = useState<Record<string, ServiceRequest>>({});
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -128,14 +130,14 @@ export function Escalations() {
 
  return (
  <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-  <AccountRequestsSection title="Centre Staff Account Requests" />
+  <AccountRequestsSection title={t('admin.staffAccountRequests')} />
  <div className="flex items-center justify-between mb-8">
  <div>
  <h1 className="text-3xl font-bold text-mono-text flex items-center gap-2">
  <AlertTriangle className="text-red-500" />
  Escalations
  </h1>
- <p className="text-mono-muted mt-2">Manage stale or unaccepted requests</p>
+ <p className="text-mono-muted mt-2">{t('admin.manageEscalations')}</p>
  </div>
         <button
           type="button"
@@ -157,8 +159,8 @@ export function Escalations() {
  {escalations.length === 0 ? (
  <div className="bg-mono-surface rounded-[16px] border border-mono-border p-12 text-center ">
  <AlertTriangle className="mx-auto h-12 w-12 text-mono-muted mb-4" />
- <h3 className="text-lg font-medium text-mono-text mb-1">No active escalations</h3>
- <p className="text-mono-muted">All requests are being processed on time.</p>
+ <h3 className="text-lg font-medium text-mono-text mb-1">{t('admin.noEscalations')}</h3>
+ <p className="text-mono-muted">{t('admin.allProcessedOnTime')}</p>
  </div>
  ) : (
  <div className="grid gap-4">
@@ -185,7 +187,7 @@ export function Escalations() {
  onChange={(e) => setSelectedEmployee({ ...selectedEmployee, [esc.request_id]: e.target.value })}
  className="w-full bg-mono-bg border border-mono-border rounded-[12px] px-3 py-2 text-xs text-mono-text focus:outline-none focus:ring-2 focus:ring-mono-text"
  >
- <option value="">Select Operator...</option>
+ <option value="">{t('admin.selectOperator')}</option>
  {employees.map((emp) => (
  <option key={emp.user_id} value={emp.user_id}>
  {emp.full_name} {!emp.is_available ? '(Offline)' : ''}
@@ -195,7 +197,7 @@ export function Escalations() {
  ) : (
  <input 
  type="text" 
- placeholder="Employee ID"
+ placeholder={t('admin.employeeId')}
  value={selectedEmployee[esc.request_id] || ''}
  onChange={(e) => setSelectedEmployee({ ...selectedEmployee, [esc.request_id]: e.target.value })}
  className="w-full bg-mono-bg border border-mono-border rounded-[12px] px-4 py-3 text-mono-text focus:outline-none focus:ring-2 focus:ring-ink-900 focus:border-red-500 focus:ring-1 focus:ring-red-500"

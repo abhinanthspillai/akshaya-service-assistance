@@ -361,5 +361,80 @@ test.describe('SAHAYA Expansion E2E Flows', () => {
     });
     await page.click('button:has-text("Upload to Vault")');
     await expect(page.getByText('aadhaar-e2e.pdf').first()).toBeVisible();
+
+    // Reuse family member & vault document in a new request via API/UI
+    const citToken = await getBearerToken(CITIZEN_EMAIL, PASSWORD);
+    const members = await mustOk(
+      await fetch(`${API_BASE}/family-members/`, {
+        headers: { Authorization: `Bearer ${citToken}` },
+      }),
+      'list-family-members'
+    );
+    const createdMember = members.find((m: { full_name: string }) => m.full_name === memberName);
+    expect(createdMember).toBeTruthy();
+
+    const vaultList = await mustOk(
+      await fetch(`${API_BASE}/vault/documents`, {
+        headers: { Authorization: `Bearer ${citToken}` },
+      }),
+      'list-vault'
+    );
+    const uploadedDoc = vaultList.items.find(
+      (d: { original_filename: string }) => d.original_filename === 'aadhaar-e2e.pdf'
+    );
+    expect(uploadedDoc).toBeTruthy();
+
+    const services = await mustOk(
+      await fetch(`${API_BASE}/services/`, { headers: { Authorization: `Bearer ${citToken}` } }),
+      'list-services'
+    );
+    let srvWithReq = null;
+    let docReq = null;
+    for (const s of services) {
+      const det = await mustOk(
+        await fetch(`${API_BASE}/services/${s.id}`, {
+          headers: { Authorization: `Bearer ${citToken}` },
+        }),
+        'get-service'
+      );
+      if (det.document_requirements?.length > 0) {
+        srvWithReq = det;
+        docReq = det.document_requirements[0];
+        break;
+      }
+    }
+    expect(srvWithReq).toBeTruthy();
+
+    const newReq = await mustOk(
+      await fetch(`${API_BASE}/requests/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${citToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_id: srvWithReq.id, family_member_id: createdMember.id }),
+      }),
+      'create-family-request'
+    );
+    expect(newReq.applicant_snapshot.full_name).toBe(memberName);
+
+    const attached = await mustOk(
+      await fetch(`${API_BASE}/requests/${newReq.id}/documents/attach-from-vault`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${citToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requirement_id: docReq.id, vault_document_id: uploadedDoc.id }),
+      }),
+      'attach-from-vault'
+    );
+
+    // Delete from vault & verify request still has its copied document
+    const delRes = await fetch(`${API_BASE}/vault/documents/${uploadedDoc.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${citToken}` },
+    });
+    expect(delRes.status).toBe(204);
+
+    const dlRes = await fetch(
+      `${API_BASE}/requests/${newReq.id}/documents/${attached.id}/download`,
+      { headers: { Authorization: `Bearer ${citToken}` } }
+    );
+    expect(dlRes.status).toBe(200);
   });
 });

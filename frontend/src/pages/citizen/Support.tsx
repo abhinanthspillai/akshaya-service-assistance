@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Ticket {
  id: string;
@@ -42,6 +43,7 @@ const FAQS = [
 ];
 
 export function Support() {
+  const { t } = useLanguage();
  const [view, setView] = useState<'faq' | 'ticket'>('faq');
  const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
  
@@ -86,7 +88,7 @@ export function Support() {
  setRequestId('');
  setView('faq'); // Go back to FAQ after creation
  } catch {
- setError('Failed to create ticket. Please try again.');
+ setError(t('err.createTicket'));
  } finally {
  setIsCreating(false);
  }
@@ -96,7 +98,7 @@ export function Support() {
  <div className="pb-12">
  {/* Header */}
  <PageHeader 
- title="Help & Support"
+ title={t('nav.support')}
  subtitle="Find answers, get help or reach out to our support team."
  />
 
@@ -111,8 +113,8 @@ export function Support() {
  <BookOpen size={20} />
  </div>
  <div>
- <h3 className="font-semibold text-[15px] text-mono-text mb-1">FAQs</h3>
- <p className="text-[13px] font-medium text-mono-muted">Find answers to common questions.</p>
+ <h3 className="font-semibold text-[15px] text-mono-text mb-1">{t('support.faqs')}</h3>
+ <p className="text-[13px] font-medium text-mono-muted">{t('support.faqsDesc')}</p>
  </div>
  </div>
  <ArrowRight size={18} className="text-mono-muted group-hover:text-mono-text transition-colors mt-3" />
@@ -127,8 +129,8 @@ export function Support() {
  <MessageSquare size={20} />
  </div>
  <div>
- <h3 className="font-semibold text-[15px] text-mono-text mb-1">Contact Support</h3>
- <p className="text-[13px] font-medium text-mono-muted">Get help from our support team.</p>
+ <h3 className="font-semibold text-[15px] text-mono-text mb-1">{t('support.contactSupport')}</h3>
+ <p className="text-[13px] font-medium text-mono-muted">{t('support.contactDesc')}</p>
  </div>
  </div>
  <ArrowRight size={18} className="text-mono-muted group-hover:text-mono-text transition-colors mt-3" />
@@ -141,7 +143,7 @@ export function Support() {
  {view === 'faq' ? (
  <Card>
  <div className="flex items-center justify-between mb-6">
- <h2 className="text-[18px] font-semibold text-mono-text">Popular Questions</h2>
+ <h2 className="text-[18px] font-semibold text-mono-text">{t('support.popularQuestions')}</h2>
  </div>
  
  <div className="divide-y divide-mono-border/50 border border-mono-border rounded-lg overflow-hidden">
@@ -181,8 +183,8 @@ export function Support() {
  <ArrowLeft size={18} />
  </button>
  <div>
- <h2 className="text-[18px] font-semibold text-mono-text">Raise a Support Ticket</h2>
- <p className="text-[13px] font-medium text-mono-muted mt-1">Need help with a specific request? Describe your issue below.</p>
+ <h2 className="text-[18px] font-semibold text-mono-text">{t('support.raiseTicket')}</h2>
+ <p className="text-[13px] font-medium text-mono-muted mt-1">{t('support.raiseTicketDesc')}</p>
  </div>
  </div>
 
@@ -194,23 +196,23 @@ export function Support() {
  )}
  
  <div>
- <label className="block text-[14px] font-semibold text-mono-text mb-2">Subject</label>
+ <label className="block text-[14px] font-semibold text-mono-text mb-2">{t('support.subject')}</label>
  <Input
  type="text"
  value={subject}
  onChange={(e) => setSubject(e.target.value)}
  required
- placeholder="Brief description of the issue"
+ placeholder={t('support.subjectPlaceholder')}
  />
  </div>
  
  <div>
- <label className="block text-[14px] font-semibold text-mono-text mb-2">Link to Request (Optional)</label>
+ <label className="block text-[14px] font-semibold text-mono-text mb-2">{t('support.linkRequest')}</label>
  <Select
  value={requestId}
  onChange={(e) => setRequestId(e.target.value)}
  >
- <option value="">-- No Request Linked --</option>
+ <option value="">{t('support.noRequestLinked')}</option>
  {myRequests.map(req => (
  <option key={req.id} value={req.id}>
  {req.service_name_snapshot} ({req.id.substring(0, 8)}...)
@@ -220,14 +222,14 @@ export function Support() {
  </div>
  
  <div>
- <label className="block text-[14px] font-semibold text-mono-text mb-2">Description</label>
+ <label className="block text-[14px] font-semibold text-mono-text mb-2">{t('support.description')}</label>
  <textarea
  value={description}
  onChange={(e) => setDescription(e.target.value)}
  required
  rows={5}
  className="w-full rounded-lg border border-mono-border px-4 py-2 text-[14px] font-medium focus:border-mono-text focus:outline-none transition-colors resize-y bg-mono-bg"
- placeholder="Provide detailed information..."
+ placeholder={t('support.descriptionPlaceholder')}
  />
  </div>
  
@@ -244,14 +246,14 @@ export function Support() {
 
  {/* Ticket History */}
  <Card>
- <h2 className="text-[18px] font-semibold text-mono-text mb-4">Your Tickets</h2>
+ <h2 className="text-[18px] font-semibold text-mono-text mb-4">{t('support.yourTickets')}</h2>
  {isLoading ? (
  <div className="flex justify-center p-4"><Loader2 className="animate-spin text-mono-text" /></div>
  ) : tickets.length === 0 ? (
  <div className="py-6 border border-mono-border border-dashed rounded-lg bg-mono-surface/30">
  <EmptyState
  icon={<MessageSquare size={32} />}
- title="No tickets found"
+ title={t('support.noTicketsFound')}
  description="You haven't submitted any support tickets yet."
  />
  </div>
@@ -285,8 +287,8 @@ export function Support() {
  <div className="lg:col-span-1">
  <div className="sticky top-6">
  <Card>
- <h2 className="text-[18px] font-semibold text-mono-text mb-1">Contact Support</h2>
- <p className="text-[13px] font-medium text-mono-muted mb-6">Need more help? Reach out to us.</p>
+ <h2 className="text-[18px] font-semibold text-mono-text mb-1">{t('support.contactSupport')}</h2>
+ <p className="text-[13px] font-medium text-mono-muted mb-6">{t('support.needMoreHelp')}</p>
  
  <div className="space-y-6 mb-8">
  <div className="flex items-start gap-4">
@@ -294,9 +296,9 @@ export function Support() {
  <Phone size={18} />
  </div>
  <div>
- <h4 className="text-[14px] font-semibold text-mono-text mb-1">Call Us</h4>
+ <h4 className="text-[14px] font-semibold text-mono-text mb-1">{t('support.callUs')}</h4>
  <p className="text-[14px] font-semibold text-mono-text mb-0.5">1800 123 4567</p>
- <p className="text-[12px] font-medium text-mono-muted">Mon - Fri, 9:00 AM - 6:00 PM</p>
+ <p className="text-[12px] font-medium text-mono-muted">{t('support.callHours')}</p>
  </div>
  </div>
  
@@ -305,9 +307,9 @@ export function Support() {
  <Mail size={18} />
  </div>
  <div>
- <h4 className="text-[14px] font-semibold text-mono-text mb-1">Email Us</h4>
+ <h4 className="text-[14px] font-semibold text-mono-text mb-1">{t('support.emailUs')}</h4>
  <p className="text-[14px] font-semibold text-mono-text mb-0.5">support@sahaya.gov.in</p>
- <p className="text-[12px] font-medium text-mono-muted">We usually respond within 24 hours</p>
+ <p className="text-[12px] font-medium text-mono-muted">{t('support.emailResponse')}</p>
  </div>
  </div>
  
@@ -316,8 +318,8 @@ export function Support() {
  <MapPin size={18} />
  </div>
  <div>
- <h4 className="text-[14px] font-semibold text-mono-text mb-1">Visit a Service Center</h4>
- <p className="text-[12px] font-medium text-mono-muted mb-2">Find your nearest center</p>
+ <h4 className="text-[14px] font-semibold text-mono-text mb-1">{t('support.visitCentre')}</h4>
+ <p className="text-[12px] font-medium text-mono-muted mb-2">{t('support.findNearest')}</p>
  <button className="text-[12px] font-semibold text-mono-text hover:underline flex items-center gap-1">
  View centers <ArrowRight size={12} />
  </button>

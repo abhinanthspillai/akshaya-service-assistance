@@ -17,6 +17,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceRequest {
   id: string;
@@ -51,6 +52,7 @@ interface DashboardBuckets {
 }
 
 export function EmployeeDashboard() {
+  const { t } = useLanguage();
   const [stats, setStats] = useState<DashboardBuckets | null>(null);
   const [needsAttention, setNeedsAttention] = useState<ServiceRequest[] | null>(null);
   const [recentActivity, setRecentActivity] = useState<RecentActivityItem[] | null>(null);
@@ -164,7 +166,7 @@ export function EmployeeDashboard() {
         ) : errors.stats ? (
           <div className="col-span-1 lg:col-span-4 bg-mono-surface/50 border border-mono-border rounded-xl p-6 flex flex-col items-center justify-center">
             <p className="font-medium text-mono-text mb-2">{errors.stats}</p>
-            <Button onClick={() => fetchDashboard(true)} size="sm">Retry</Button>
+            <Button onClick={() => fetchDashboard(true)} size="sm">{t('common.retry')}</Button>
           </div>
         ) : stats && (
           <>
@@ -174,13 +176,13 @@ export function EmployeeDashboard() {
                   <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
                     <FileText size={20} />
                   </div>
-                  <p className="text-[15px] font-semibold text-mono-text">New Intake</p>
+                  <p className="text-[15px] font-semibold text-mono-text">{t('emp.newIntake')}</p>
                 </div>
               </div>
               <div className="flex items-center justify-between mt-2">
                 <div>
                   <span className="text-3xl font-bold text-mono-text">{stats.new}</span>
-                  <p className="text-[13px] text-mono-muted mt-1">Awaiting acceptance</p>
+                  <p className="text-[13px] text-mono-muted mt-1">{t('emp.awaitingAcceptance')}</p>
                 </div>
                 <ChevronRight size={20} className="text-mono-muted" />
               </div>
@@ -192,13 +194,13 @@ export function EmployeeDashboard() {
                   <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
                     <Clock size={20} />
                   </div>
-                  <p className="text-[15px] font-semibold text-mono-text">In Progress</p>
+                  <p className="text-[15px] font-semibold text-mono-text">{t('citizen.inProgress')}</p>
                 </div>
               </div>
               <div className="flex items-center justify-between mt-2">
                 <div>
                   <span className="text-3xl font-bold text-mono-text">{stats.in_review}</span>
-                  <p className="text-[13px] text-mono-muted mt-1">Currently processing</p>
+                  <p className="text-[13px] text-mono-muted mt-1">{t('emp.currentlyProcessing')}</p>
                 </div>
                 <ChevronRight size={20} className="text-mono-muted" />
               </div>
@@ -210,13 +212,13 @@ export function EmployeeDashboard() {
                   <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
                     <AlertCircle size={20} />
                   </div>
-                  <p className="text-[15px] font-semibold text-mono-text">Awaiting Citizen</p>
+                  <p className="text-[15px] font-semibold text-mono-text">{t('emp.awaitingCitizen')}</p>
                 </div>
               </div>
               <div className="flex items-center justify-between mt-2">
                 <div>
                   <span className="text-3xl font-bold text-mono-text">{stats.awaiting_citizen}</span>
-                  <p className="text-[13px] text-mono-muted mt-1">Needs action</p>
+                  <p className="text-[13px] text-mono-muted mt-1">{t('emp.needsAction')}</p>
                 </div>
                 <ChevronRight size={20} className="text-mono-muted" />
               </div>
@@ -228,13 +230,13 @@ export function EmployeeDashboard() {
                   <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
                     <CheckCircle size={20} />
                   </div>
-                  <p className="text-[15px] font-semibold text-mono-text">Completed</p>
+                  <p className="text-[15px] font-semibold text-mono-text">{t('status.COMPLETED')}</p>
                 </div>
               </div>
               <div className="flex items-center justify-between mt-2">
                 <div>
                   <span className="text-3xl font-bold text-mono-text">{stats.completed_today}</span>
-                  <p className="text-[13px] text-mono-muted mt-1">Resolved today</p>
+                  <p className="text-[13px] text-mono-muted mt-1">{t('emp.resolvedToday')}</p>
                 </div>
                 <ChevronRight size={20} className="text-mono-muted" />
               </div>
@@ -249,7 +251,7 @@ export function EmployeeDashboard() {
         <div className="lg:col-span-2 space-y-6">
           <Card padding="md">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-[18px] font-semibold text-mono-text">Needs Attention</h2>
+              <h2 className="text-[18px] font-semibold text-mono-text">{t('emp.needsAttention')}</h2>
               <button onClick={() => navigate('/employee/requests')} className="text-[14px] font-semibold text-mono-text flex items-center gap-1 hover:opacity-70 transition-opacity">
                 View all <ArrowRight size={16} />
               </button>
@@ -264,14 +266,14 @@ export function EmployeeDashboard() {
             ) : errors.attention ? (
               <div className="py-8 flex flex-col items-center justify-center border border-mono-border rounded-xl bg-mono-surface/30">
                 <AlertCircle className="text-mono-text mb-2" size={24} strokeWidth={1.5} />
-                <p className="text-mono-muted text-[13px] font-medium mb-3">Failed to load queue.</p>
-                <Button onClick={() => fetchDashboard(true)} size="sm">Retry</Button>
+                <p className="text-mono-muted text-[13px] font-medium mb-3">{t('err.loadQueue')}</p>
+                <Button onClick={() => fetchDashboard(true)} size="sm">{t('common.retry')}</Button>
               </div>
             ) : needsAttention?.length === 0 ? (
               <div className="py-8 border border-mono-border border-dashed rounded-xl bg-mono-surface/30">
                 <EmptyState 
                   icon={<CheckCircle size={32} />} 
-                  title="Queue is clear" 
+                  title={t('emp.queueClear')} 
                   description="No requests currently need your attention." 
                 />
               </div>
@@ -311,7 +313,7 @@ export function EmployeeDashboard() {
         {/* Right Column (Recent Activity) */}
         <div className="space-y-6">
           <Card padding="md">
-            <h2 className="text-[18px] font-semibold text-mono-text mb-6">Recent Activity</h2>
+            <h2 className="text-[18px] font-semibold text-mono-text mb-6">{t('emp.recentActivity')}</h2>
             
             {loading.activity ? (
               <div className="space-y-6">
@@ -328,14 +330,14 @@ export function EmployeeDashboard() {
             ) : errors.activity ? (
               <div className="py-8 flex flex-col items-center justify-center border border-mono-border rounded-xl bg-mono-surface/30">
                 <AlertCircle className="text-mono-text mb-2" size={24} strokeWidth={1.5} />
-                <p className="text-mono-muted text-[13px] font-medium mb-3">Failed to load activity.</p>
-                <Button onClick={() => fetchDashboard(true)} size="sm">Retry</Button>
+                <p className="text-mono-muted text-[13px] font-medium mb-3">{t('err.loadActivity')}</p>
+                <Button onClick={() => fetchDashboard(true)} size="sm">{t('common.retry')}</Button>
               </div>
             ) : recentActivity?.length === 0 ? (
               <div className="py-8 border border-mono-border border-dashed rounded-xl bg-mono-surface/30">
                 <EmptyState 
                   icon={<History size={32} />} 
-                  title="No activity" 
+                  title={t('emp.noActivity')} 
                   description="Recent actions will appear here." 
                 />
               </div>

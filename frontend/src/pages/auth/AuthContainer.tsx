@@ -3,8 +3,10 @@ import { LoginForm } from '../../components/auth/LoginForm';
 import { RegisterForm } from '../../components/auth/RegisterForm';
 import { AkshayaLogoIcon } from '../../components/common/AkshayaLogoIcon';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function AuthContainer() {
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const isLogin = location.pathname === '/login';
@@ -16,7 +18,7 @@ export function AuthContainer() {
         {/* Mobile Header & Toggle */}
         <div className="flex items-center gap-2.5 mb-6 text-ink-900 justify-center">
           <AkshayaLogoIcon size={28} className="text-ink-900" />
-          <span className="text-ink-900 font-bold text-xl tracking-tight">Sahaya</span>
+          <span className="text-ink-900 font-bold text-xl tracking-tight">{t('auth.brandName')}</span>
         </div>
 
         <div className="flex bg-ink-100 p-1 rounded-2xl mb-6 relative max-w-sm mx-auto">
@@ -64,7 +66,7 @@ export function AuthContainer() {
         >
           <div className="flex items-center gap-2.5 mb-6 text-ink-900 shrink-0">
             <AkshayaLogoIcon size={24} className="text-ink-900" />
-            <span className="text-ink-900 font-bold text-lg tracking-tight">Sahaya</span>
+            <span className="text-ink-900 font-bold text-lg tracking-tight">{t('auth.brandName')}</span>
           </div>
           <LoginForm />
         </div>
@@ -80,7 +82,7 @@ export function AuthContainer() {
         >
           <div className="flex items-center gap-2.5 mb-5 text-ink-900 shrink-0">
             <AkshayaLogoIcon size={24} className="text-ink-900" />
-            <span className="text-ink-900 font-bold text-lg tracking-tight">Sahaya</span>
+            <span className="text-ink-900 font-bold text-lg tracking-tight">{t('auth.brandName')}</span>
           </div>
           <RegisterForm />
         </div>
@@ -106,7 +108,7 @@ export function AuthContainer() {
                 isLogin ? '-translate-x-[20%]' : 'translate-x-0'
               )}
             >
-              <h2 className="text-3xl font-bold text-white mb-4">Welcome Back!</h2>
+              <h2 className="text-3xl font-bold text-white mb-4">{t('auth.welcomeBack')}</h2>
               <p className="text-indigo-100 mb-8 max-w-[280px] leading-relaxed">
                 Already have an account? Sign in to access your dashboard.
               </p>
@@ -126,7 +128,7 @@ export function AuthContainer() {
                 isLogin ? 'translate-x-0' : 'translate-x-[20%]'
               )}
             >
-              <h2 className="text-3xl font-bold text-white mb-4">Hello, Welcome!</h2>
+              <h2 className="text-3xl font-bold text-white mb-4">{t('auth.helloWelcome')}</h2>
               <p className="text-indigo-100 mb-8 max-w-[280px] leading-relaxed">
                 New to Sahaya Service Assistance? Create an account to get started.
               </p>

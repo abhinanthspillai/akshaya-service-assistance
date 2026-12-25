@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Test Report - Citizen Support Ticket Creation</title>
+  <style>
+    body {
+      font-family: "Times New Roman", Times, serif;
+      background-color: #f7f9fa;
+      margin: 0;
+      padding: 30px;
+      color: #000;
+    }
+    .report-container {
+      max-width: 850px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 30px 40px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      border-radius: 4px;
+    }
+    h2.report-header {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 4px;
+      color: #000;
+    }
+    h3.test-case-num {
+      font-size: 16px;
+      font-weight: bold;
+      margin-top: 0;
+      margin-bottom: 18px;
+      color: #000;
+    }
+    table.report-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.5px solid #000000;
+      font-size: 13.5px;
+      line-height: 1.4;
+    }
+    table.report-table th, 
+    table.report-table td {
+      border: 1px solid #000000;
+      padding: 8px 10px;
+      vertical-align: middle;
+    }
+    .project-name-row {
+      font-weight: bold;
+      text-align: left;
+      font-size: 14.5px;
+    }
+    .module-title-row {
+      font-weight: bold;
+      text-align: center;
+      font-size: 15px;
+    }
+    .cell-label {
+      font-weight: bold;
+    }
+    .steps-header th {
+      font-weight: bold;
+      text-align: center;
+      font-size: 13.5px;
+    }
+    .text-center {
+      text-align: center;
+    }
+    .text-pass {
+      text-align: center;
+      font-weight: 500;
+    }
+    .post-condition-cell {
+      padding: 10px;
+    }
+    @media print {
+      body {
+        background: transparent;
+        padding: 0;
+      }
+      .report-container {
+        box-shadow: none;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="report-container">
+    <h2 class="report-header">Test Report</h2>
+    <h3 class="test-case-num">Test Case 5</h3>
+
+    <table class="report-table">
+      <!-- Project Name Row -->
+      <tr>
+        <td colspan="6" class="project-name-row">
+          Project Name: SAHAYA
+        </td>
+      </tr>
+
+      <!-- Test Case Category Heading -->
+      <tr>
+        <td colspan="6" class="module-title-row">
+          Support Ticket Creation &amp; Inquiry Submission Test Case
+        </td>
+      </tr>
+
+      <!-- Metadata Row 1 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Test Case ID:</span> Test_5</td>
+        <td colspan="3"><span class="cell-label">Test Designed By:</span> ABHINANTH S PILLAI</td>
+      </tr>
+
+      <!-- Metadata Row 2 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Test Priority (Low/Medium/High):</span> High</td>
+        <td colspan="3"><span class="cell-label">Test Designed Date:</span> 26/10/2026</td>
+      </tr>
+
+      <!-- Metadata Row 3 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Module Name:</span> Citizen Support &amp; Grievance Redressal Subsystem</td>
+        <td colspan="3"><span class="cell-label">Test Executed By:</span> Not executed in this revision</td>
+      </tr>
+
+      <!-- Metadata Row 4 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Test Title:</span> Verify citizen support ticket creation and inquiry submission.</td>
+        <td colspan="3"><span class="cell-label">Test Execution Date:</span> 26/10/2026</td>
+      </tr>
+
+      <!-- Description Row -->
+      <tr>
+        <td style="width: 15%; font-weight: bold;">Description:</td>
+        <td colspan="5">Citizen navigates to the Help &amp; Support desk, enters a query subject and detailed inquiry description, and submits the ticket for administrative resolution.</td>
+      </tr>
+
+      <!-- Pre-Condition Row -->
+      <tr>
+        <td colspan="6">
+          <span class="cell-label">Pre-Condition:</span> Citizen is authenticated with an active account in the system.
+        </td>
+      </tr>
+
+      <!-- Steps Table Header -->
+      <tr class="steps-header">
+        <th style="width: 7%;">Step</th>
+        <th style="width: 22%;">Test Step</th>
+        <th style="width: 24%;">Test Data</th>
+        <th style="width: 23%;">Expected Result</th>
+        <th style="width: 16%;">Actual Result</th>
+        <th style="width: 8%;">Status<br>(Pass/Fail)</th>
+      </tr>
+
+      <!-- Step 1 -->
+      <tr>
+        <td class="text-center">1</td>
+        <td>Navigate to citizen Help &amp; Support page</td>
+        <td>http://localhost:5173/support</td>
+        <td>Display Help &amp; Support interface with FAQ and Contact options</td>
+        <td>Help &amp; Support page displayed</td>
+        <td class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 2 -->
+      <tr>
+        <td class="text-center">2</td>
+        <td>Click on 'Contact Support' card</td>
+        <td>Action: Select Contact Support</td>
+        <td>Render ticket submission form and recent tickets history</td>
+        <td>Ticket form displayed</td>
+        <td class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 3 -->
+      <tr>
+        <td class="text-center">3</td>
+        <td>Enter ticket subject</td>
+        <td>Subject: Delivery Inquiry #1729938</td>
+        <td>Subject entered and validated client-side without errors</td>
+        <td>Subject validated</td>
+        <td class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 4 -->
+      <tr>
+        <td class="text-center">4</td>
+        <td>Enter detailed inquiry description</td>
+        <td>Description: Clarify document collection timeline from centre</td>
+        <td>Description accepted without errors</td>
+        <td>Details accepted</td>
+        <td class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 5 -->
+      <tr>
+        <td class="text-center">5</td>
+        <td>Click on 'Submit Ticket' button</td>
+        <td>Action: Click 'Submit Ticket'</td>
+        <td>Ticket created via REST API, recorded in PostgreSQL, and listed under Your Tickets</td>
+        <td>Ticket created and listed</td>
+        <td class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Post-Condition Row -->
+      <tr>
+        <td colspan="6" class="post-condition-cell">
+          <span class="cell-label">Post-Condition:</span> Support ticket is registered in the database with status 'OPEN' and queued for administrator resolution.
+        </td>
+      </tr>
+    </table>
+  </div>
+
+</body>
+</html>

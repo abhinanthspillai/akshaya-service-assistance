@@ -105,8 +105,8 @@ export function AboutPage() {
         {/* CTA */}
         <div className="mt-16 bg-[#1D1D1F] text-white p-10 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6">
           <div>
-            <h2 className="text-2xl font-bold mb-1">Ready to explore services?</h2>
-            <p className="text-gray-400 text-sm">Browse our full catalogue of services or track an existing request.</p>
+            <h2 className="text-2xl font-bold mb-1">{t('about.readyExplore')}</h2>
+            <p className="text-gray-400 text-sm">{t('about.browseOrTrack')}</p>
           </div>
           <div className="flex items-center gap-3 w-full sm:w-auto">
             <button

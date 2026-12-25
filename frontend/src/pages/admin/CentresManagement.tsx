@@ -16,6 +16,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface Centre {
   id: string;
@@ -50,6 +51,7 @@ const KERALA_DISTRICTS = [
 ];
 
 export function CentresManagement() {
+  const { t } = useLanguage();
   const [centres, setCentres] = useState<Centre[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -252,7 +254,7 @@ export function CentresManagement() {
             <Building2 size={24} />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">Centres & Staff</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">{t('nav.centres')}</h1>
             <p className="text-mono-muted text-sm mt-0.5">
               Akshaya e-Kendra network directory, active status control, and staff provisioning
             </p>
@@ -264,10 +266,10 @@ export function CentresManagement() {
             onClick={() => fetchCentres(true)}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl border border-mono-border text-mono-text hover:bg-mono-surface transition-colors flex items-center gap-2 text-sm font-medium"
-            title="Refresh Centre List"
+            title={t('admin.refreshCentres')}
           >
             <RefreshCw size={16} className={clsx(isRefreshing && 'animate-spin')} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{t('common.refresh')}</span>
           </button>
           <button
             onClick={() => setIsRegisterModalOpen(true)}
@@ -296,27 +298,27 @@ export function CentresManagement() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Total Centres</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.totalCentres')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{centres.length}</p>
-          <p className="text-xs text-mono-muted mt-1">Enrolled across Kerala</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.enrolledKerala')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Active Centres</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.activeCentres')}</p>
           <div className="flex items-center gap-2 mt-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{activeCount}</p>
           </div>
-          <p className="text-xs text-mono-muted mt-1">Operational & taking requests</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.operationalTaking')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Suspended / Inactive</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.suspendedInactive')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1">{inactiveCount}</p>
-          <p className="text-xs text-mono-muted mt-1">Temporarily offline</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.tempOffline')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Districts Covered</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.districtsCovered')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{uniqueDistrictsCount} / 14</p>
-          <p className="text-xs text-mono-muted mt-1">Regional operational footprint</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.regionalFootprint')}</p>
         </div>
       </div>
 
@@ -326,7 +328,7 @@ export function CentresManagement() {
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mono-muted" />
           <input
             type="text"
-            placeholder="Search by centre name, code, locality, or PIN..."
+            placeholder={t('admin.searchCentres')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-mono-border bg-mono-surface text-mono-text text-sm focus:outline-none focus:ring-2 focus:ring-mono-text/20 focus:border-mono-text"
@@ -389,12 +391,12 @@ export function CentresManagement() {
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center text-mono-muted">
             <Loader2 className="animate-spin text-mono-text mb-3" size={36} />
-            <p className="text-sm">Loading Akshaya centres...</p>
+            <p className="text-sm">{t('admin.loadingCentres')}</p>
           </div>
         ) : filteredCentres.length === 0 ? (
           <div className="py-16 text-center text-mono-muted">
             <Building2 size={40} className="mx-auto text-mono-muted/40 mb-3" />
-            <p className="text-base font-semibold text-mono-text">No centres found</p>
+            <p className="text-base font-semibold text-mono-text">{t('admin.noCentresFound')}</p>
             <p className="text-xs text-mono-muted mt-1">
               {searchTerm || selectedDistrict !== 'All Districts' || statusFilter !== 'ALL'
                 ? 'Try adjusting your search criteria or filter settings.'
@@ -406,11 +408,11 @@ export function CentresManagement() {
             <table className="w-full text-left text-sm text-mono-text">
               <thead className="bg-mono-surface border-b border-mono-border text-xs uppercase font-bold text-mono-muted tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">Centre Info</th>
-                  <th className="px-6 py-4">District & Locality</th>
-                  <th className="px-6 py-4">Address & PIN</th>
-                  <th className="px-6 py-4 text-center">Status</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-4">{t('admin.centreInfo')}</th>
+                  <th className="px-6 py-4">{t('admin.districtLocality')}</th>
+                  <th className="px-6 py-4">{t('admin.addressPin')}</th>
+                  <th className="px-6 py-4 text-center">{t('common.status')}</th>
+                  <th className="px-6 py-4 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-mono-border">
@@ -459,7 +461,7 @@ export function CentresManagement() {
                             : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200',
                           togglingCentreId === centre.id && 'opacity-50 cursor-wait'
                         )}
-                        title="Click to toggle operational status"
+                        title={t('admin.toggleOperational')}
                       >
                         {togglingCentreId === centre.id ? (
                           <Loader2 size={12} className="animate-spin" />
@@ -502,7 +504,7 @@ export function CentresManagement() {
                 <div className="w-8 h-8 rounded-lg bg-mono-text text-mono-bg flex items-center justify-center">
                   <Building2 size={18} />
                 </div>
-                <h3 className="text-lg font-bold text-mono-text">Register Akshaya Centre</h3>
+                <h3 className="text-lg font-bold text-mono-text">{t('admin.registerCentre')}</h3>
               </div>
               <button
                 onClick={() => setIsRegisterModalOpen(false)}
@@ -642,7 +644,7 @@ export function CentresManagement() {
                   <UserPlus size={18} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-mono-text">Onboard Centre Personnel</h3>
+                  <h3 className="text-base font-bold text-mono-text">{t('admin.onboardPersonnel')}</h3>
                   <p className="text-xs text-mono-muted">{selectedCentreForStaff.name}</p>
                 </div>
               </div>
@@ -678,7 +680,7 @@ export function CentresManagement() {
                     )}
                   >
                     <UserCheck size={16} />
-                    <span>Centre Operator</span>
+                    <span>{t('admin.centreOperator')}</span>
                   </button>
                   <button
                     type="button"
@@ -691,7 +693,7 @@ export function CentresManagement() {
                     )}
                   >
                     <Shield size={16} />
-                    <span>Centre Admin</span>
+                    <span>{t('admin.centreAdmin')}</span>
                   </button>
                 </div>
               </div>
@@ -731,7 +733,7 @@ export function CentresManagement() {
                 <input
                   type="password"
                   required
-                  placeholder="Minimum 8 characters"
+                  placeholder={t('admin.min8Chars')}
                   value={staffForm.password}
                   onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-mono-border bg-mono-surface text-sm focus:outline-none focus:ring-2 focus:ring-mono-text/20"

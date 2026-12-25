@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { KeyRound, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface PendingOtpData {
   id: string;
@@ -20,6 +21,7 @@ interface CitizenOtpModalProps {
 }
 
 export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: CitizenOtpModalProps) {
+  const { t } = useLanguage();
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
@@ -50,7 +52,7 @@ export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: Citizen
       const diff = Math.floor((new Date(otpData.expires_at).getTime() - Date.now()) / 1000);
       if (diff <= 0) {
         setSecondsLeft(0);
-        setError('OTP expired. The centre will request a new one.');
+        setError(t('err.otpExpired'));
       } else {
         setSecondsLeft(diff);
       }
@@ -108,12 +110,12 @@ export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: Citizen
 
     const code = digits.join('');
     if (!/^\d{6}$/.test(code)) {
-      setError('Please enter a valid 6-digit OTP.');
+      setError(t('err.otpInvalid6'));
       return;
     }
 
     if (secondsLeft !== null && secondsLeft <= 0) {
-      setError('OTP expired. The centre will request a new one.');
+      setError(t('err.otpExpired'));
       return;
     }
 
@@ -132,7 +134,7 @@ export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: Citizen
       const apiErr = err as { response?: { data?: { detail?: string } } };
       const detail = apiErr.response?.data?.detail;
       if (detail && detail.toLowerCase().includes('expired')) {
-        setError('OTP expired. The centre will request a new one.');
+        setError(t('err.otpExpired'));
       } else {
         setError(detail || 'Failed to submit OTP. Please try again.');
       }
@@ -152,7 +154,7 @@ export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: Citizen
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-1.5 rounded-xl text-mono-muted hover:text-mono-text hover:bg-mono-surface transition-colors"
-          aria-label="Close"
+          aria-label={t('common.close')}
         >
           <X size={18} />
         </button>
@@ -176,8 +178,8 @@ export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: Citizen
             <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto mb-3">
               <CheckCircle2 size={26} />
             </div>
-            <p className="text-sm font-bold text-mono-text">OTP sent to the centre</p>
-            <p className="text-xs text-mono-muted">The staff member can now proceed with portal submission.</p>
+            <p className="text-sm font-bold text-mono-text">{t('otp.sentToCentre')}</p>
+            <p className="text-xs text-mono-muted">{t('otp.staffCanProceed')}</p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -210,7 +212,7 @@ export function CitizenOtpModal({ otpData, isOpen, onClose, onSuccess }: Citizen
 
             {/* Timer Display */}
             <div className="flex items-center justify-between text-xs pt-1">
-              <span className="text-mono-muted">Time remaining:</span>
+              <span className="text-mono-muted">{t('otp.timeRemaining')}</span>
               <span
                 className={`font-mono font-bold ${
                   secondsLeft !== null && secondsLeft < 60

@@ -14,6 +14,7 @@ import {
 import { formatStatus } from '../../utils/format';
 import { getStatusColorClass } from '../../utils/statusColors';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceRequest {
   id: string;
@@ -62,6 +63,7 @@ const FILTER_PILLS = [
 ];
 
 export function CentreQueue() {
+  const { t } = useLanguage();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
@@ -171,7 +173,7 @@ export function CentreQueue() {
             <Inbox size={24} />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">Centre Application Work Queue</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">{t('admin.centreQueueTitle')}</h1>
             <p className="text-mono-muted text-sm mt-0.5">
               Monitor, review, and reassign citizen service requests processed by this centre's operators
             </p>
@@ -184,7 +186,7 @@ export function CentreQueue() {
           className="p-2.5 rounded-xl border border-mono-border text-mono-text hover:bg-mono-surface transition-colors flex items-center gap-2 text-sm font-medium self-start sm:self-auto"
         >
           <RefreshCw size={16} className={clsx(isRefreshing && 'animate-spin')} />
-          <span>Refresh Queue</span>
+          <span>{t('admin.refreshQueue')}</span>
         </button>
       </div>
 
@@ -205,27 +207,27 @@ export function CentreQueue() {
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Total in Centre</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.totalInCentre')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{totalInQueue}</p>
-          <p className="text-xs text-mono-muted mt-1">All lifecycle stages</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.allLifecycleStages')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">New Intake</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('emp.newIntake')}</p>
           <div className="flex items-center gap-2 mt-1">
             <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></span>
             <p className="text-2xl sm:text-3xl font-extrabold text-blue-600">{newIntakeCount}</p>
           </div>
-          <p className="text-xs text-mono-muted mt-1">Waiting for triage</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.waitingTriage')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">In Progress</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('citizen.inProgress')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{inProgressCount}</p>
-          <p className="text-xs text-mono-muted mt-1">Under review / processing</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.underReviewProcessing')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Completed</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('status.COMPLETED')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">{completedCount}</p>
-          <p className="text-xs text-mono-muted mt-1">Delivered to citizens</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.deliveredToCitizens')}</p>
         </div>
       </div>
 
@@ -235,7 +237,7 @@ export function CentreQueue() {
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mono-muted" />
           <input
             type="text"
-            placeholder="Search by service name, request ID, or citizen ID..."
+            placeholder={t('admin.searchQueue')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-mono-border bg-mono-surface text-mono-text text-sm focus:outline-none focus:ring-2 focus:ring-mono-text/20 focus:border-mono-text"
@@ -268,12 +270,12 @@ export function CentreQueue() {
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center text-mono-muted">
             <Loader2 className="animate-spin text-mono-text mb-3" size={36} />
-            <p className="text-sm">Loading centre applications...</p>
+            <p className="text-sm">{t('admin.loadingApplications')}</p>
           </div>
         ) : filteredRequests.length === 0 ? (
           <div className="py-16 text-center text-mono-muted">
             <Inbox size={40} className="mx-auto text-mono-muted/40 mb-3" />
-            <p className="text-base font-semibold text-mono-text">No applications found</p>
+            <p className="text-base font-semibold text-mono-text">{t('admin.noApplicationsFound')}</p>
             <p className="text-xs text-mono-muted mt-1">
               {searchTerm || activeFilterPill !== 'ALL'
                 ? 'Try clearing search filters.'
@@ -285,11 +287,11 @@ export function CentreQueue() {
             <table className="w-full text-left text-sm text-mono-text">
               <thead className="bg-mono-surface border-b border-mono-border text-xs uppercase font-bold text-mono-muted tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">Application</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4">Submitted</th>
-                  <th className="px-6 py-4">Citizen Ref</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-4">{t('admin.application')}</th>
+                  <th className="px-6 py-4">{t('common.status')}</th>
+                  <th className="px-6 py-4">{t('status.SUBMITTED')}</th>
+                  <th className="px-6 py-4">{t('admin.citizenRef')}</th>
+                  <th className="px-6 py-4 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-mono-border">
@@ -378,7 +380,7 @@ export function CentreQueue() {
                   <UserCheck size={18} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-mono-text">Reassign Application</h3>
+                  <h3 className="text-base font-bold text-mono-text">{t('admin.reassignApplication')}</h3>
                   <p className="text-xs text-mono-muted">{reassigningRequest.service_name_snapshot}</p>
                 </div>
               </div>

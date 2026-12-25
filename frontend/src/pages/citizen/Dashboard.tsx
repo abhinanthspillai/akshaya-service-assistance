@@ -8,6 +8,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface RequestSummary {
  id: string;
@@ -18,6 +19,7 @@ interface RequestSummary {
 }
 
 export function Dashboard() {
+  const { t } = useLanguage();
  const { user } = useAuth();
  const navigate = useNavigate();
   const [requests, setRequests] = useState<RequestSummary[]>([]);
@@ -127,13 +129,13 @@ export function Dashboard() {
  <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
  <FileText size={20} />
  </div>
- <p className="text-[15px] font-semibold text-mono-text">Needs Action</p>
+ <p className="text-[15px] font-semibold text-mono-text">{t('citizen.needsAction')}</p>
  </div>
  </div>
  <div className="flex items-center justify-between mt-2">
  <div>
  <span className="text-3xl font-bold text-mono-text">{needsActionCount}</span>
- <p className="text-[13px] text-mono-muted mt-1">Requires your attention</p>
+ <p className="text-[13px] text-mono-muted mt-1">{t('citizen.requiresAttention')}</p>
  </div>
  <ChevronRight size={20} className="text-mono-muted" />
  </div>
@@ -145,13 +147,13 @@ export function Dashboard() {
  <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
  <Clock size={20} />
  </div>
- <p className="text-[15px] font-semibold text-mono-text">In Progress</p>
+ <p className="text-[15px] font-semibold text-mono-text">{t('citizen.inProgress')}</p>
  </div>
  </div>
  <div className="flex items-center justify-between mt-2">
  <div>
  <span className="text-3xl font-bold text-mono-text">{inProgressCount}</span>
- <p className="text-[13px] text-mono-muted mt-1">Being processed</p>
+ <p className="text-[13px] text-mono-muted mt-1">{t('citizen.beingProcessed')}</p>
  </div>
  <ChevronRight size={20} className="text-mono-muted" />
  </div>
@@ -163,13 +165,13 @@ export function Dashboard() {
  <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
  <CheckCircle size={20} />
  </div>
- <p className="text-[15px] font-semibold text-mono-text">Completed</p>
+ <p className="text-[15px] font-semibold text-mono-text">{t('status.COMPLETED')}</p>
  </div>
  </div>
  <div className="flex items-center justify-between mt-2">
  <div>
  <span className="text-3xl font-bold text-mono-text">{completedCount}</span>
- <p className="text-[13px] text-mono-muted mt-1">Successfully resolved</p>
+ <p className="text-[13px] text-mono-muted mt-1">{t('citizen.successfullyResolved')}</p>
  </div>
  <ChevronRight size={20} className="text-mono-muted" />
  </div>
@@ -181,13 +183,13 @@ export function Dashboard() {
  <div className="w-10 h-10 rounded-full bg-mono-surface flex items-center justify-center text-mono-text">
  <FileEdit size={20} />
  </div>
- <p className="text-[15px] font-semibold text-mono-text">Drafts</p>
+ <p className="text-[15px] font-semibold text-mono-text">{t('citizen.drafts')}</p>
  </div>
  </div>
  <div className="flex items-center justify-between mt-2">
  <div>
  <span className="text-3xl font-bold text-mono-text">{draftCount}</span>
- <p className="text-[13px] text-mono-muted mt-1">Not yet submitted</p>
+ <p className="text-[13px] text-mono-muted mt-1">{t('citizen.notSubmitted')}</p>
  </div>
  <ChevronRight size={20} className="text-mono-muted" />
  </div>
@@ -201,7 +203,7 @@ export function Dashboard() {
   {/* Requests requiring attention */}
   <Card padding="md">
   <div className="flex items-center justify-between mb-6">
-  <h2 className="text-[18px] font-semibold text-mono-text">Requests requiring your attention</h2>
+  <h2 className="text-[18px] font-semibold text-mono-text">{t('citizen.requestsNeedingAttention')}</h2>
   <button onClick={() => navigate('/requests')} className="text-[14px] font-semibold text-mono-text flex items-center gap-1 hover:opacity-70 transition-opacity">
   View all <ArrowRight size={16} />
   </button>
@@ -210,14 +212,14 @@ export function Dashboard() {
   {requestsError ? (
     <div className="py-8 flex flex-col items-center justify-center border border-mono-border rounded-xl bg-mono-surface/30">
       <AlertCircle className="text-mono-text mb-2" size={24} strokeWidth={1.5} />
-      <p className="text-mono-muted text-[13px] font-medium mb-3">Failed to load requests.</p>
-      <Button onClick={fetchRequests} size="sm">Retry</Button>
+      <p className="text-mono-muted text-[13px] font-medium mb-3">{t('err.loadRequests')}</p>
+      <Button onClick={fetchRequests} size="sm">{t('common.retry')}</Button>
     </div>
   ) : needsActionRequests.length === 0 ? (
   <div className="py-8 border border-mono-border border-dashed rounded-xl bg-mono-surface/30">
     <EmptyState 
       icon={<CheckCircle size={32} />} 
-      title="All caught up" 
+      title={t('citizen.allCaughtUp')} 
       description="You don't have any requests that require your attention right now." 
     />
   </div>
@@ -238,7 +240,7 @@ export function Dashboard() {
           </div>
         </div>
         <div className="flex flex-col sm:items-end gap-2">
-          <span className="bg-mono-surface text-mono-text text-[12px] font-semibold px-3 py-1 rounded-full w-fit">Action Required</span>
+          <span className="bg-mono-surface text-mono-text text-[12px] font-semibold px-3 py-1 rounded-full w-fit">{t('citizen.actionRequired')}</span>
           <p className="text-[12px] text-mono-muted sm:text-right">{req.status === 'PAYMENT_PENDING' ? 'Payment required' : 'Provide additional details'}</p>
         </div>
         <Button onClick={() => navigate(`/requests/${req.id}`)} className="w-full sm:w-auto">
@@ -254,7 +256,7 @@ export function Dashboard() {
  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
  <Card padding="md">
  <div className="flex items-center justify-between mb-6">
- <h2 className="text-[18px] font-semibold text-mono-text">Recent activity</h2>
+ <h2 className="text-[18px] font-semibold text-mono-text">{t('citizen.recentActivity')}</h2>
  <button onClick={() => navigate('/requests')} className="text-[14px] font-semibold text-mono-text flex items-center gap-1 hover:opacity-70 transition-opacity">
  View all <ArrowRight size={16} />
  </button>
@@ -263,8 +265,8 @@ export function Dashboard() {
   <div className="absolute top-2 bottom-2 left-3 w-px bg-mono-border"></div>
   {requestsError ? (
     <div className="py-8 pl-8 flex flex-col items-start">
-      <p className="text-mono-muted text-[13px] font-medium mb-3">Failed to load timeline.</p>
-      <Button onClick={fetchRequests} size="sm">Retry</Button>
+      <p className="text-mono-muted text-[13px] font-medium mb-3">{t('err.loadTimeline')}</p>
+      <Button onClick={fetchRequests} size="sm">{t('common.retry')}</Button>
     </div>
   ) : recentActivities.length === 0 ? (
     <div className="py-8 pl-8 text-center text-mono-muted text-[13px] font-medium">
@@ -291,7 +293,7 @@ export function Dashboard() {
 
  <Card padding="md">
  <div className="flex items-center justify-between mb-6">
- <h2 className="text-[18px] font-semibold text-mono-text">Popular services</h2>
+ <h2 className="text-[18px] font-semibold text-mono-text">{t('citizen.popularServices')}</h2>
  <button onClick={() => navigate('/services')} className="text-[14px] font-semibold text-mono-text flex items-center gap-1 hover:opacity-70 transition-opacity">
  View all <ArrowRight size={16} />
  </button>
@@ -300,8 +302,8 @@ export function Dashboard() {
   {servicesError ? (
     <div className="py-8 flex flex-col items-center justify-center">
       <AlertCircle className="text-mono-text mb-2" size={24} strokeWidth={1.5} />
-      <p className="text-mono-muted text-[13px] font-medium mb-3">Failed to load popular services.</p>
-      <Button onClick={fetchPopularServices} size="sm">Retry</Button>
+      <p className="text-mono-muted text-[13px] font-medium mb-3">{t('err.loadPopularServices')}</p>
+      <Button onClick={fetchPopularServices} size="sm">{t('common.retry')}</Button>
     </div>
   ) : popularServices.length === 0 ? (
     <div className="py-4 text-center text-mono-muted text-[13px] font-medium">
@@ -331,7 +333,7 @@ export function Dashboard() {
  {/* Request Progress */}
   <Card padding="md">
   <div className="flex items-center justify-between mb-6">
-  <h2 className="text-[18px] font-semibold text-mono-text">Request progress</h2>
+  <h2 className="text-[18px] font-semibold text-mono-text">{t('citizen.requestProgress')}</h2>
   <button onClick={() => navigate('/requests')} className="text-[14px] font-semibold text-mono-text flex items-center gap-1 hover:opacity-70 transition-opacity">
   View details <ArrowRight size={16} />
   </button>
@@ -339,14 +341,14 @@ export function Dashboard() {
   
   {requestsError ? (
     <div className="py-8 flex flex-col items-center justify-center border border-mono-border rounded-xl bg-mono-surface/30">
-      <p className="text-mono-muted text-[13px] font-medium mb-3">Failed to load request progress.</p>
-      <Button onClick={fetchRequests} size="sm">Retry</Button>
+      <p className="text-mono-muted text-[13px] font-medium mb-3">{t('err.loadRequestProgress')}</p>
+      <Button onClick={fetchRequests} size="sm">{t('common.retry')}</Button>
     </div>
   ) : inProgressRequests.length === 0 ? (
   <div className="py-8 border border-mono-border border-dashed rounded-xl bg-mono-surface/30">
     <EmptyState 
       icon={<Clock size={32} />} 
-      title="No active requests" 
+      title={t('citizen.noActiveRequests')} 
       description="Your request progress will appear here." 
     />
   </div>
@@ -379,15 +381,15 @@ export function Dashboard() {
       <div className="flex justify-between relative z-10">
       <div className="flex flex-col items-center gap-2">
       <div className="w-4 h-4 rounded-full bg-mono-text border-4 border-mono-bg ring-1 ring-mono-text"></div>
-      <p className="text-[10px] font-semibold text-mono-text">Submitted</p>
+      <p className="text-[10px] font-semibold text-mono-text">{t('status.SUBMITTED')}</p>
       </div>
       <div className="flex flex-col items-center gap-2">
       <div className={clsx("w-4 h-4 rounded-full border-4 border-mono-bg ring-1", isProcessing || isCompleted ? "bg-mono-text ring-mono-text" : "bg-mono-surface border-mono-border ring-0")}></div>
-      <p className={clsx("text-[10px]", isProcessing || isCompleted ? "font-semibold text-mono-text" : "text-mono-muted")}>Processing</p>
+      <p className={clsx("text-[10px]", isProcessing || isCompleted ? "font-semibold text-mono-text" : "text-mono-muted")}>{t('status.PROCESSING')}</p>
       </div>
       <div className="flex flex-col items-center gap-2">
       <div className={clsx("w-4 h-4 rounded-full border-4 border-mono-bg ring-1", isCompleted ? "bg-mono-text ring-mono-text" : "bg-mono-surface border-mono-border ring-0")}></div>
-      <p className={clsx("text-[10px]", isCompleted ? "font-semibold text-mono-text" : "text-mono-muted")}>Completed</p>
+      <p className={clsx("text-[10px]", isCompleted ? "font-semibold text-mono-text" : "text-mono-muted")}>{t('status.COMPLETED')}</p>
       </div>
       </div>
       </div>
@@ -396,7 +398,7 @@ export function Dashboard() {
       <Info size={16} className="text-mono-text mt-0.5 shrink-0" />
       <div>
       <p className="text-[14px] font-semibold text-mono-text">Your request is {getStatusText(req.status).toLowerCase()}.</p>
-      <p className="text-[13px] text-mono-muted mt-1">We will notify you once there is an update.</p>
+      <p className="text-[13px] text-mono-muted mt-1">{t('citizen.notifyUpdate')}</p>
       </div>
       </div>
     </>
@@ -408,7 +410,7 @@ export function Dashboard() {
 
  {/* Quick Help */}
  <Card padding="md">
- <h2 className="text-[18px] font-semibold text-mono-text mb-6">Quick help</h2>
+ <h2 className="text-[18px] font-semibold text-mono-text mb-6">{t('citizen.quickHelp')}</h2>
  <div className="space-y-4">
  {[
  { title: 'Check request status', desc: 'Track your application in real time', icon: <Search size={18}/>, route: '/requests' },

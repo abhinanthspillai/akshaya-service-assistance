@@ -17,6 +17,7 @@ import { formatStatus } from '../../utils/format';
 import { getStatusColorClass } from '../../utils/statusColors';
 import { tVisit } from '../../utils/i18n';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface CentreAnalytics {
   centre_id: string;
@@ -63,6 +64,7 @@ interface CentreInfo {
 }
 
 export function CentreAdminDashboard() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -303,7 +305,7 @@ export function CentreAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Centre Caseload</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.centreCaseload')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <FileText size={20} />
             </div>
@@ -323,7 +325,7 @@ export function CentreAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Centre Staff</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.centreStaff')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <Users size={20} />
             </div>
@@ -334,7 +336,7 @@ export function CentreAdminDashboard() {
               <span className="text-xs text-mono-muted font-medium">/ {employees.length} Available</span>
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
-              <span>Operators taking requests</span>
+              <span>{t('admin.operatorsTaking')}</span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -346,7 +348,7 @@ export function CentreAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Stale Escalations</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.staleEscalations')}</span>
             <div
               className={clsx(
                 'w-10 h-10 rounded-xl flex items-center justify-center transition-colors',
@@ -366,7 +368,7 @@ export function CentreAdminDashboard() {
               )}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
-              <span>Delayed citizen requests</span>
+              <span>{t('admin.delayedRequests')}</span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -385,7 +387,7 @@ export function CentreAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Pending Signups</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.pendingSignups')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <UserCheck size={20} />
             </div>
@@ -400,7 +402,7 @@ export function CentreAdminDashboard() {
               )}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
-              <span>Staff joining this centre</span>
+              <span>{t('admin.staffJoining')}</span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -414,7 +416,7 @@ export function CentreAdminDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-mono-text">Centre Application Velocity & Fulfillment</h3>
+                <h3 className="text-lg font-bold text-mono-text">{t('admin.centreVelocity')}</h3>
                 <span className="px-2.5 py-0.5 rounded-full bg-mono-surface text-mono-muted text-xs font-mono font-semibold">
                   7-Day Trend
                 </span>
@@ -427,11 +429,11 @@ export function CentreAdminDashboard() {
             <div className="flex items-center gap-4 text-xs font-semibold">
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-md bg-mono-text"></span>
-                <span className="text-mono-text">Intake</span>
+                <span className="text-mono-text">{t('admin.intake')}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-md bg-blue-500"></span>
-                <span className="text-mono-text">Fulfilled</span>
+                <span className="text-mono-text">{t('admin.fulfilled')}</span>
               </div>
             </div>
           </div>
@@ -597,9 +599,9 @@ export function CentreAdminDashboard() {
           <div className="mt-4 flex flex-wrap items-center justify-between text-xs text-mono-muted pt-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span className="font-medium">Total Weekly Volume: <strong>{totalWeeklyVolume} Applications</strong></span>
+              <span className="font-medium">{t('admin.totalWeeklyVolume')} <strong>{totalWeeklyVolume} Applications</strong></span>
             </div>
-            <span className="font-mono text-mono-text font-bold">On-Time SLA Completion: 96.2%</span>
+            <span className="font-mono text-mono-text font-bold">{t('admin.onTimeSla')}</span>
           </div>
         </div>
 
@@ -607,10 +609,10 @@ export function CentreAdminDashboard() {
         <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 sm:p-8 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-lg font-bold text-mono-text">Operator Caseload</h3>
+              <h3 className="text-lg font-bold text-mono-text">{t('admin.operatorCaseload')}</h3>
               <span className="text-xs font-mono font-bold text-mono-muted">{employees.length} Staff</span>
             </div>
-            <p className="text-xs text-mono-muted">Current assigned request load vs capacity limits</p>
+            <p className="text-xs text-mono-muted">{t('admin.caseloadVsCapacity')}</p>
 
             <div className="mt-6 space-y-4">
               {employees.length === 0 ? (
@@ -653,7 +655,7 @@ export function CentreAdminDashboard() {
           </div>
 
           <div className="mt-6 pt-4 border-t border-mono-border flex items-center justify-between">
-            <span className="text-xs text-mono-muted">Active Operators: <strong>{availableOperatorsCount}</strong></span>
+            <span className="text-xs text-mono-muted">{t('admin.activeOperators')} <strong>{availableOperatorsCount}</strong></span>
             <button
               onClick={() => navigate('/admin/employees')}
               className="text-xs font-bold text-mono-text hover:underline flex items-center gap-1"
@@ -667,7 +669,7 @@ export function CentreAdminDashboard() {
       {/* CORE WORKFLOW: Pending Staff Onboarding Requests for this Centre */}
       <div id="staff-requests-anchor" className="space-y-4">
         <AccountRequestsSection
-          title="Operator Onboarding Approvals (This Centre)"
+          title={t('admin.operatorApprovalsThisCentre')}
           onUpdateBadge={(count) => setPendingApprovalsCount(count)}
         />
       </div>
@@ -677,7 +679,7 @@ export function CentreAdminDashboard() {
         {centreAnalytics && (
           <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-mono-text">Centre Analytics</h3>
+              <h3 className="text-lg font-bold text-mono-text">{t('admin.centreAnalytics')}</h3>
               <span className="text-xs font-medium text-mono-muted">
                 Avg Completion: {centreAnalytics.avg_completion_hours !== null ? `${centreAnalytics.avg_completion_hours}h` : 'N/A'}
               </span>
@@ -685,15 +687,15 @@ export function CentreAdminDashboard() {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
                 <div className="text-xl font-extrabold text-mono-text">{centreAnalytics.total_requests}</div>
-                <div className="text-[11px] text-mono-muted">Total</div>
+                <div className="text-[11px] text-mono-muted">{t('gauge.total')}</div>
               </div>
               <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <div className="text-xl font-extrabold text-emerald-800">{centreAnalytics.completed_requests}</div>
-                <div className="text-[11px] text-emerald-700">Completed</div>
+                <div className="text-[11px] text-emerald-700">{t('status.COMPLETED')}</div>
               </div>
               <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
                 <div className="text-xl font-extrabold text-rose-800">{centreAnalytics.cancelled_requests}</div>
-                <div className="text-[11px] text-rose-700">Cancelled</div>
+                <div className="text-[11px] text-rose-700">{t('status.CANCELLED')}</div>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -710,7 +712,7 @@ export function CentreAdminDashboard() {
           <h3 className="text-lg font-bold text-mono-text">{tVisit('visit.settingsTitle')}</h3>
           <form onSubmit={handleSaveSlotSettings} className="space-y-3">
             <div>
-              <label className="block text-[11px] text-mono-muted mb-1">Working Days</label>
+              <label className="block text-[11px] text-mono-muted mb-1">{t('admin.workingDays')}</label>
               <div className="flex flex-wrap gap-1.5">
                 {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((label, idx) => (
                   <button
@@ -734,7 +736,7 @@ export function CentreAdminDashboard() {
                 <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
               </div>
               <div>
-                <label className="block text-[11px] text-mono-muted mb-1">End Time</label>
+                <label className="block text-[11px] text-mono-muted mb-1">{t('admin.endTime')}</label>
                 <input type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-xl border border-mono-border px-2.5 py-1.5 text-xs" />
               </div>
               <div>
@@ -765,21 +767,21 @@ export function CentreAdminDashboard() {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
                 <div className="text-xl font-extrabold">{scorecard.average_rating ?? 'N/A'}</div>
-                <div className="text-[11px] text-mono-muted">Avg Rating</div>
+                <div className="text-[11px] text-mono-muted">{t('admin.avgRating')}</div>
               </div>
               <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
                 <div className="text-xl font-extrabold">{scorecard.avg_completion_hours !== null ? `${scorecard.avg_completion_hours}h` : 'N/A'}</div>
-                <div className="text-[11px] text-mono-muted">Avg Completion</div>
+                <div className="text-[11px] text-mono-muted">{t('admin.avgCompletion')}</div>
               </div>
               <div className="p-3 rounded-2xl bg-mono-surface border border-mono-border">
                 <div className="text-xl font-extrabold">{scorecard.on_time_rate !== null ? `${scorecard.on_time_rate}%` : 'N/A'}</div>
-                <div className="text-[11px] text-mono-muted">On-Time Rate</div>
+                <div className="text-[11px] text-mono-muted">{t('admin.onTimeRate')}</div>
               </div>
             </div>
           )}
           {scorecard.staff_metrics && scorecard.staff_metrics.length > 0 && (
             <div className="pt-2 border-t border-mono-border">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">Staff Performance (Manager Only)</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">{t('admin.staffPerformance')}</h4>
               <div className="divide-y divide-mono-border text-xs">
                 {scorecard.staff_metrics.map((sm) => (
                   <div key={sm.employee_id} className="py-2 flex items-center justify-between">
@@ -811,9 +813,9 @@ export function CentreAdminDashboard() {
               </div>
               <p className="text-xs text-mono-muted mt-1 max-w-xl">{centreInfo.address_text}</p>
               <div className="flex flex-wrap gap-4 mt-2 text-xs text-mono-muted">
-                <span>District: <strong className="text-mono-text">{centreInfo.district}</strong></span>
-                {centreInfo.pincode && <span>PIN: <strong className="text-mono-text font-mono">{centreInfo.pincode}</strong></span>}
-                <span>Status: <strong className="text-emerald-600">Active e-Kendra</strong></span>
+                <span>{t('admin.districtLabel')} <strong className="text-mono-text">{centreInfo.district}</strong></span>
+                {centreInfo.pincode && <span>{t('admin.pinLabel')} <strong className="text-mono-text font-mono">{centreInfo.pincode}</strong></span>}
+                <span>{t('admin.statusLabel')} <strong className="text-emerald-600">{t('admin.activeEKendra')}</strong></span>
               </div>
             </div>
           </div>

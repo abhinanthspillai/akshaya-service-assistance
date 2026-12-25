@@ -4,8 +4,10 @@ import { User, MapPin, FileText, Trash2, Edit2, Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { Avatar } from '../../components/ui/Avatar';
 import { EditProfileModal, ProfileEditSection } from '../../components/profile/EditProfileModal';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function Profile() {
+  const { t } = useLanguage();
   const { user, refreshUser } = useAuth();
   const [photoError, setPhotoError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
@@ -70,8 +72,8 @@ export function Profile() {
       <div className="max-w-[1400px] mx-auto pb-12">
         {/* Header */}
         <div className="mb-8 border-b border-mono-border pb-6">
-          <h1 className="text-3xl font-bold text-mono-text tracking-tight">Profile</h1>
-          <p className="text-sm font-medium text-mono-muted mt-2">Manage your personal information and contact details.</p>
+          <h1 className="text-3xl font-bold text-mono-text tracking-tight">{t('profile.title')}</h1>
+          <p className="text-sm font-medium text-mono-muted mt-2">{t('profile.subtitle')}</p>
         </div>
 
         {/* Top Card: Basic Info */}
@@ -82,10 +84,10 @@ export function Profile() {
               <label className="absolute inset-0 bg-black/50 text-white rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
                 <input type="file" ref={fileInputRef} className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} disabled={isUploading} />
                 {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Edit2 size={20} />}
-                <span className="text-xs font-medium mt-1">Change</span>
+                <span className="text-xs font-medium mt-1">{t('profile.change')}</span>
               </label>
               {user?.photo_url && (
-                <button onClick={handlePhotoRemove} className="absolute -top-1 -right-1 bg-red-100 text-red-600 p-1.5 rounded-full hover:bg-red-200 transition-colors" title="Remove Photo">
+                <button onClick={handlePhotoRemove} className="absolute -top-1 -right-1 bg-red-100 text-red-600 p-1.5 rounded-full hover:bg-red-200 transition-colors" title={t('profile.removePhoto')}>
                   <Trash2 size={14} />
                 </button>
               )}
@@ -121,7 +123,7 @@ export function Profile() {
               <div className="p-6 border-b border-mono-border flex items-center justify-between bg-mono-surface/30">
                 <div className="flex items-center gap-3">
                   <User size={20} className="text-mono-text" />
-                  <h3 className="font-bold text-mono-text text-base">Personal Information</h3>
+                  <h3 className="font-bold text-mono-text text-base">{t('profile.personalInfo')}</h3>
                 </div>
                 <button 
                   onClick={() => handleOpenEdit('personal')} 
@@ -134,15 +136,15 @@ export function Profile() {
                 <table className="w-full text-sm">
                   <tbody className="divide-y divide-mono-border/50">
                     <tr className="hover:bg-mono-surface/30 transition-colors">
-                      <td className="py-4 pl-4 font-medium text-mono-muted w-1/3">Full Name</td>
+                      <td className="py-4 pl-4 font-medium text-mono-muted w-1/3">{t('auth.fullName')}</td>
                       <td className="py-4 pr-4 font-bold text-mono-text">{fullName}</td>
                     </tr>
                     <tr className="hover:bg-mono-surface/30 transition-colors">
-                      <td className="py-4 pl-4 font-medium text-mono-muted">Phone Number</td>
-                      <td className="py-4 pr-4 font-bold text-mono-text">{user?.phone || <span className="text-mono-muted font-medium italic">Not provided</span>}</td>
+                      <td className="py-4 pl-4 font-medium text-mono-muted">{t('profile.phoneNumber')}</td>
+                      <td className="py-4 pr-4 font-bold text-mono-text">{user?.phone || <span className="text-mono-muted font-medium italic">{t('profile.notProvided')}</span>}</td>
                     </tr>
                     <tr className="hover:bg-mono-surface/30 transition-colors">
-                      <td className="py-4 pl-4 font-medium text-mono-muted">Email Address</td>
+                      <td className="py-4 pl-4 font-medium text-mono-muted">{t('profile.emailAddress')}</td>
                       <td className="py-4 pr-4 font-bold text-mono-text">{email}</td>
                     </tr>
                   </tbody>
@@ -155,7 +157,7 @@ export function Profile() {
               <div className="p-6 border-b border-mono-border flex items-center justify-between bg-mono-surface/30">
                 <div className="flex items-center gap-3">
                   <FileText size={20} className="text-mono-text" />
-                  <h3 className="font-bold text-mono-text text-base">Linked Information</h3>
+                  <h3 className="font-bold text-mono-text text-base">{t('profile.linkedInfo')}</h3>
                 </div>
                 <button 
                   onClick={() => handleOpenEdit('linked')} 
@@ -168,20 +170,20 @@ export function Profile() {
                 <table className="w-full text-sm">
                   <tbody className="divide-y divide-mono-border/50">
                     <tr className="hover:bg-mono-surface/30 transition-colors">
-                      <td className="py-4 pl-4 font-medium text-mono-muted w-2/5">Aadhaar Number</td>
-                      <td className="py-4 pr-4 font-bold text-mono-text"><span className="text-mono-muted font-medium italic">Not provided</span></td>
+                      <td className="py-4 pl-4 font-medium text-mono-muted w-2/5">{t('profile.aadhaarNumber')}</td>
+                      <td className="py-4 pr-4 font-bold text-mono-text"><span className="text-mono-muted font-medium italic">{t('profile.notProvided')}</span></td>
                     </tr>
                     <tr className="hover:bg-mono-surface/30 transition-colors">
-                      <td className="py-4 pl-4 font-medium text-mono-muted">Mobile Number</td>
+                      <td className="py-4 pl-4 font-medium text-mono-muted">{t('profile.mobileNumber')}</td>
                       <td className="py-4 pr-4 font-bold text-mono-text flex items-center justify-between gap-2">
-                        <span>{user?.phone || <span className="text-mono-muted font-medium italic">Not provided</span>}</span>
+                        <span>{user?.phone || <span className="text-mono-muted font-medium italic">{t('profile.notProvided')}</span>}</span>
                       </td>
                     </tr>
                     <tr className="hover:bg-mono-surface/30 transition-colors">
-                      <td className="py-4 pl-4 font-medium text-mono-muted">Email Address</td>
+                      <td className="py-4 pl-4 font-medium text-mono-muted">{t('profile.emailAddress')}</td>
                       <td className="py-4 pr-4 font-bold text-mono-text flex items-center justify-between gap-2">
                         <span className="truncate">{email}</span>
-                        <span className="bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider shrink-0">Verified</span>
+                        <span className="bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider shrink-0">{t('common.verified')}</span>
                       </td>
                     </tr>
                   </tbody>
@@ -197,7 +199,7 @@ export function Profile() {
               <div className="p-6 border-b border-mono-border flex items-center justify-between bg-mono-surface/30">
                 <div className="flex items-center gap-3">
                   <MapPin size={20} className="text-mono-text" />
-                  <h3 className="font-bold text-mono-text text-base">Address Information</h3>
+                  <h3 className="font-bold text-mono-text text-base">{t('profile.addressInfo')}</h3>
                 </div>
                 <button 
                   onClick={() => handleOpenEdit('address')} 
@@ -214,7 +216,7 @@ export function Profile() {
                 ) : (
                   <div className="flex flex-col items-center justify-center h-full py-8 text-mono-muted">
                     <MapPin size={32} className="mb-3 opacity-20" />
-                    <p className="text-sm font-medium">No address provided</p>
+                    <p className="text-sm font-medium">{t('profile.noAddress')}</p>
                   </div>
                 )}
               </div>
@@ -227,8 +229,8 @@ export function Profile() {
                   <Trash2 size={18} className="text-mono-text" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-mono-text text-sm mb-1">Delete Account</h4>
-                  <p className="text-xs font-medium text-mono-muted">Permanently delete your account and all associated data.</p>
+                  <h4 className="font-bold text-mono-text text-sm mb-1">{t('profile.deleteAccount')}</h4>
+                  <p className="text-xs font-medium text-mono-muted">{t('profile.deleteAccountDesc')}</p>
                 </div>
               </div>
               <button className="px-5 py-2.5 rounded-xl border border-red-500/30 text-red-600 bg-white hover:bg-red-50 text-sm font-bold transition-colors whitespace-nowrap self-start sm:self-center">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { tVisit } from '../../utils/i18n';
 import { Users, FolderLock, Trash2, Download, Upload, Plus, Loader2 } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface FamilyMember {
   id: string;
@@ -24,6 +25,7 @@ interface VaultDocument {
 }
 
 export function FamilyVault() {
+  const { t } = useLanguage();
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [docs, setDocs] = useState<VaultDocument[]>([]);
   const [usedBytes, setUsedBytes] = useState(0);
@@ -56,7 +58,7 @@ export function FamilyVault() {
       setUsedBytes(vaultRes.data?.used_bytes || 0);
       setQuotaBytes(vaultRes.data?.quota_bytes || 50 * 1024 * 1024);
     } catch {
-      setError('Failed to load family profiles and vault.');
+      setError(t('err.loadFamilyVault'));
     } finally {
       setLoading(false);
     }
@@ -90,7 +92,7 @@ export function FamilyVault() {
       await api.delete(`/family-members/${id}`);
       await loadAll();
     } catch {
-      setError('Failed to delete family member.');
+      setError(t('err.deleteFamilyMember'));
     }
   };
 
@@ -124,7 +126,7 @@ export function FamilyVault() {
       await api.delete(`/vault/documents/${id}`);
       await loadAll();
     } catch {
-      setError('Failed to delete vault document.');
+      setError(t('err.deleteVaultDoc'));
     }
   };
 
@@ -138,7 +140,7 @@ export function FamilyVault() {
       a.click();
       window.URL.revokeObjectURL(url);
     } catch {
-      setError('Failed to download vault document.');
+      setError(t('err.downloadVaultDoc'));
     }
   };
 
@@ -171,25 +173,25 @@ export function FamilyVault() {
 
         <form onSubmit={handleAddMember} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Full Name</label>
+            <label className="block text-xs text-mono-muted mb-1">{t('auth.fullName')}</label>
             <input type="text" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Relationship</label>
+            <label className="block text-xs text-mono-muted mb-1">{t('family.relationship')}</label>
             <select value={relationship} onChange={(e) => setRelationship(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm bg-white">
-              <option value="SPOUSE">Spouse</option>
-              <option value="CHILD">Child</option>
-              <option value="PARENT">Parent</option>
-              <option value="OTHER">Other</option>
+              <option value="SPOUSE">{t('family.spouse')}</option>
+              <option value="CHILD">{t('family.child')}</option>
+              <option value="PARENT">{t('family.parent')}</option>
+              <option value="OTHER">{t('family.other')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Date of Birth</label>
+            <label className="block text-xs text-mono-muted mb-1">{t('family.dob')}</label>
             <input type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Masked ID (optional)</label>
-            <input type="text" placeholder="XXXX-1234" value={idMasked} onChange={(e) => setIdMasked(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
+            <label className="block text-xs text-mono-muted mb-1">{t('family.maskedIdOptional')}</label>
+            <input type="text" placeholder={t('family.maskedIdPlaceholder')} value={idMasked} onChange={(e) => setIdMasked(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
           </div>
           <button type="submit" className="px-4 py-2 rounded-xl bg-mono-text text-mono-bg text-sm font-semibold flex items-center justify-center gap-1.5">
             <Plus size={16} /> {tVisit('family.addMember')}
@@ -198,7 +200,7 @@ export function FamilyVault() {
 
         <div className="divide-y divide-mono-border">
           {members.length === 0 ? (
-            <p className="text-sm text-mono-muted py-4">No family members added yet.</p>
+            <p className="text-sm text-mono-muted py-4">{t('family.noMembers')}</p>
           ) : (
             members.map((m) => (
               <div key={m.id} className="py-3 flex items-center justify-between text-sm">
@@ -234,11 +236,11 @@ export function FamilyVault() {
 
         <form onSubmit={handleUploadVaultDoc} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Document Type</label>
-            <input type="text" required placeholder="e.g. Aadhaar, Ration Card" value={docType} onChange={(e) => setDocType(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
+            <label className="block text-xs text-mono-muted mb-1">{t('vault.documentType')}</label>
+            <input type="text" required placeholder={t('vault.docTypePlaceholder')} value={docType} onChange={(e) => setDocType(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Person</label>
+            <label className="block text-xs text-mono-muted mb-1">{t('vault.person')}</label>
             <select value={docMemberId} onChange={(e) => setDocMemberId(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm bg-white">
               <option value="">{tVisit('family.selfApplicant')}</option>
               {members.map((m) => (
@@ -247,11 +249,11 @@ export function FamilyVault() {
             </select>
           </div>
           <div>
-            <label className="block text-xs text-mono-muted mb-1">Expiry Date (optional)</label>
+            <label className="block text-xs text-mono-muted mb-1">{t('vault.expiryOptional')}</label>
             <input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs text-mono-muted mb-1">File (PDF/Image)</label>
+            <label className="block text-xs text-mono-muted mb-1">{t('vault.filePdfImage')}</label>
             <input type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-xs" />
           </div>
           <button type="submit" disabled={uploading} className="px-4 py-2 rounded-xl bg-mono-text text-mono-bg text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">
@@ -261,7 +263,7 @@ export function FamilyVault() {
 
         <div className="divide-y divide-mono-border">
           {docs.length === 0 ? (
-            <p className="text-sm text-mono-muted py-4">Your private vault is empty.</p>
+            <p className="text-sm text-mono-muted py-4">{t('vault.empty')}</p>
           ) : (
             docs.map((d) => {
               const owner = members.find((m) => m.id === d.family_member_id);

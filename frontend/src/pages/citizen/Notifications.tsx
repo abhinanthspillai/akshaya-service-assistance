@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface NotificationItem {
  id: string;
@@ -20,6 +21,7 @@ interface NotificationItem {
 type Tab = 'All' | 'Unread' | 'Requests' | 'Service Updates' | 'System';
 
 export function Notifications() {
+  const { t } = useLanguage();
  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
  const [isLoading, setIsLoading] = useState(true);
  const [error, setError] = useState('');
@@ -36,7 +38,7 @@ export function Notifications() {
  setSelectedId(res.data[0].id);
  }
  } catch {
- setError('Failed to load notifications.');
+ setError(t('err.loadNotifications'));
  } finally {
  setIsLoading(false);
  }
@@ -49,7 +51,7 @@ export function Notifications() {
  const res = await api.post('/notifications/' + id + '/read');
  setNotifications((current) => current.map((item) => item.id === id ? res.data : item));
  } catch {
- setError('Failed to mark notification as read.');
+ setError(t('err.markNotificationRead'));
  }
  };
 
@@ -59,7 +61,7 @@ export function Notifications() {
  setNotifications(current => current.map(item => ({ ...item, is_read: true })));
  window.dispatchEvent(new Event('notificationsRead'));
  } catch {
- setError('Failed to mark all as read.');
+ setError(t('err.markAllRead'));
  }
  };
 
@@ -115,7 +117,7 @@ export function Notifications() {
  <div className="pb-12">
  {/* Header */}
  <PageHeader 
- title="Notifications"
+ title={t('nav.notifications')}
  subtitle="Stay updated on your requests, services and important updates."
  />
 
@@ -186,7 +188,7 @@ export function Notifications() {
     <div className="py-16">
       <EmptyState
         icon={<Bell size={48} />}
-        title="No notifications"
+        title={t('notifications.empty')}
         description="You are all caught up."
       />
     </div>
@@ -293,8 +295,8 @@ export function Notifications() {
  <FileText size={14} />
  </div>
  <div>
- <h4 className="text-[14px] font-semibold text-mono-text mb-1">Required Action</h4>
- <p className="text-[13px] font-medium text-mono-muted">Please review the request details and take necessary action to proceed.</p>
+ <h4 className="text-[14px] font-semibold text-mono-text mb-1">{t('notifications.requiredAction')}</h4>
+ <p className="text-[13px] font-medium text-mono-muted">{t('notifications.reviewProceed')}</p>
  </div>
  </div>
  </div>
@@ -312,8 +314,8 @@ export function Notifications() {
  <div className="border-t border-mono-border pt-6 flex items-start gap-3">
  <HelpCircle size={18} className="text-mono-text shrink-0 mt-0.5" />
  <div>
- <h4 className="text-[14px] font-semibold text-mono-text mb-1">Need help?</h4>
- <p className="text-[13px] font-medium text-mono-muted mb-2">If you're unsure about the required documents, visit our Help & Support section.</p>
+ <h4 className="text-[14px] font-semibold text-mono-text mb-1">{t('notifications.needHelp')}</h4>
+ <p className="text-[13px] font-medium text-mono-muted mb-2">{t('notifications.helpTip')}</p>
  <button 
  onClick={() => navigate('/support')}
  className="flex items-center gap-1 text-[13px] font-semibold text-mono-text hover:underline"
@@ -328,7 +330,7 @@ export function Notifications() {
  <div className="sticky top-6">
  <Card className="h-64 flex flex-col items-center justify-center text-center">
  <Bell className="text-mono-muted mb-3" size={32} />
- <p className="text-[14px] font-medium text-mono-muted">Select a notification to view details</p>
+ <p className="text-[14px] font-medium text-mono-muted">{t('notifications.selectToView')}</p>
  </Card>
  </div>
  )}

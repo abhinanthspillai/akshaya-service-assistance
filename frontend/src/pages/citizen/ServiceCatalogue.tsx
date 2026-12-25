@@ -30,6 +30,7 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { formatFee } from '../../utils/format';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Service {
   id: string;
@@ -41,6 +42,7 @@ interface Service {
 }
 
 export function ServiceCatalogue() {
+  const { t } = useLanguage();
   const [services, setServices] = useState<Service[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -57,7 +59,7 @@ export function ServiceCatalogue() {
         const res = await api.get('/services/');
         setServices(res.data);
       } catch {
-        setError('Failed to load services. Please try again later.');
+        setError(t('err.loadServicesLater'));
       } finally {
         setIsLoading(false);
       }
@@ -120,7 +122,7 @@ export function ServiceCatalogue() {
   return (
     <div className="pb-12">
       <PageHeader 
-        title="Services"
+        title={t('nav.services')}
         subtitle="Browse and apply for government services online."
       />
 
@@ -128,7 +130,7 @@ export function ServiceCatalogue() {
       <div className="mb-8 max-w-xl">
         <Input
           type="text"
-          placeholder="Search services by name..."
+          placeholder={t('services.searchPlaceholder')}
           value={search}
           onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
           icon={<Search size={18} />}
@@ -139,28 +141,28 @@ export function ServiceCatalogue() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
         <div>
           <h2 className="text-[18px] font-semibold text-mono-text">All Services ({filteredServices.length})</h2>
-          <p className="text-[14px] text-mono-muted mt-1">Find the service you need and apply in a few simple steps.</p>
+          <p className="text-[14px] text-mono-muted mt-1">{t('services.findApply')}</p>
         </div>
 
         <div className="flex items-center gap-4 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-[13px] font-medium text-mono-muted">Sort by</span>
+            <span className="text-[13px] font-medium text-mono-muted">{t('services.sortBy')}</span>
             <div className="w-40">
               <Select
                 value={sortBy}
                 onChange={(e) => { setSortBy(e.target.value as typeof sortBy); setCurrentPage(1); }}
               >
-                <option value="popular">Popular</option>
-                <option value="name-asc">Name (A-Z)</option>
-                <option value="name-desc">Name (Z-A)</option>
-                <option value="fee-asc">Fee (Low to High)</option>
-                <option value="fee-desc">Fee (High to Low)</option>
+                <option value="popular">{t('services.popular')}</option>
+                <option value="name-asc">{t('services.nameAsc')}</option>
+                <option value="name-desc">{t('services.nameDesc')}</option>
+                <option value="fee-asc">{t('services.feeAsc')}</option>
+                <option value="fee-desc">{t('services.feeDesc')}</option>
               </Select>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-[13px] font-medium text-mono-muted">View</span>
+            <span className="text-[13px] font-medium text-mono-muted">{t('services.view')}</span>
             <div className="flex items-center bg-mono-surface rounded-lg p-1 border border-mono-border">
               <button 
                 onClick={() => setViewMode('grid')}
@@ -168,8 +170,8 @@ export function ServiceCatalogue() {
                   "p-1.5 rounded-md transition-colors",
                   viewMode === 'grid' ? "bg-mono-text text-mono-bg shadow-sm" : "text-mono-muted hover:text-mono-text"
                 )}
-                title="Grid view"
-                aria-label="Grid view"
+                title={t('services.gridView')}
+                aria-label={t('services.gridView')}
               >
                 <LayoutGrid size={16} />
               </button>
@@ -179,8 +181,8 @@ export function ServiceCatalogue() {
                   "p-1.5 rounded-md transition-colors",
                   viewMode === 'list' ? "bg-mono-text text-mono-bg shadow-sm" : "text-mono-muted hover:text-mono-text"
                 )}
-                title="List view"
-                aria-label="List view"
+                title={t('services.listView')}
+                aria-label={t('services.listView')}
               >
                 <List size={16} />
               </button>
@@ -219,7 +221,7 @@ export function ServiceCatalogue() {
         <div className="bg-mono-bg border border-mono-border rounded-xl shadow-sm">
           <EmptyState
             icon={<FileSearch size={32} />}
-            title="No services found"
+            title={t('services.noneFound')}
             description="Try adjusting your search query."
           />
         </div>
@@ -280,7 +282,7 @@ export function ServiceCatalogue() {
 
               <div className="flex items-center justify-between sm:justify-end gap-6 shrink-0 pl-15 sm:pl-0">
                 <div className="text-right">
-                  <div className="text-[10px] uppercase font-bold text-mono-muted">Fee</div>
+                  <div className="text-[10px] uppercase font-bold text-mono-muted">{t('services.fee')}</div>
                   <div className="text-[14px] font-bold text-mono-text">
                     {formatFee(service.base_fee)}
                   </div>

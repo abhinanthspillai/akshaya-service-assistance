@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AuthLayout } from './AuthLayout';
 import { api } from '../../lib/api';
 import { CheckCircle2, Eye, EyeOff, Loader2, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function ForgotPassword() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -20,12 +22,12 @@ export function ForgotPassword() {
     setError('');
 
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match. Please re-check.');
+      setError(t('err.passwordsMismatchRecheck'));
       return;
     }
 
     if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+      setError(t('err.passwordMin6'));
       return;
     }
 
@@ -42,7 +44,7 @@ export function ForgotPassword() {
       if (e.response?.data?.detail) {
         setError(e.response.data.detail);
       } else {
-        setError('Failed to reset password. Please verify your email and try again.');
+        setError(t('err.resetPasswordFailed'));
       }
     } finally {
       setIsLoading(false);
@@ -65,7 +67,7 @@ export function ForgotPassword() {
             <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-5 shadow-xs">
               <CheckCircle2 size={36} strokeWidth={2.5} />
             </div>
-            <h2 className="text-2xl font-bold text-ink-900 mb-2">Password Reset Successful</h2>
+            <h2 className="text-2xl font-bold text-ink-900 mb-2">{t('auth.passwordResetSuccess')}</h2>
             <p className="text-ink-500 text-sm max-w-sm mx-auto mb-8 leading-relaxed">
               Your password has been securely updated. You can now use your new credentials to sign in.
             </p>
@@ -79,7 +81,7 @@ export function ForgotPassword() {
         ) : (
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <h2 className="text-2xl sm:text-3xl font-bold text-ink-900 tracking-tight">Password Recovery</h2>
+              <h2 className="text-2xl sm:text-3xl font-bold text-ink-900 tracking-tight">{t('auth.passwordRecovery')}</h2>
               <ShieldCheck size={24} className="text-emerald-600" />
             </div>
             <p className="text-ink-500 mb-6 text-sm">
@@ -103,7 +105,7 @@ export function ForgotPassword() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-4 py-3 rounded-2xl border border-ink-200 focus:border-ink-900 focus:ring-2 focus:ring-ink-100 outline-none transition-all placeholder:text-ink-400 text-ink-900 text-sm"
-                  placeholder="name@example.com"
+                  placeholder={t('auth.recoveryEmailPlaceholder')}
                 />
               </div>
 
@@ -119,7 +121,7 @@ export function ForgotPassword() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full px-4 py-3 rounded-2xl border border-ink-200 focus:border-ink-900 focus:ring-2 focus:ring-ink-100 outline-none transition-all placeholder:text-ink-400 text-ink-900 text-sm"
-                    placeholder="At least 6 characters"
+                    placeholder={t('auth.min6Placeholder')}
                   />
                   <button
                     type="button"
@@ -143,7 +145,7 @@ export function ForgotPassword() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     className="w-full px-4 py-3 rounded-2xl border border-ink-200 focus:border-ink-900 focus:ring-2 focus:ring-ink-100 outline-none transition-all placeholder:text-ink-400 text-ink-900 text-sm"
-                    placeholder="Re-enter new password"
+                    placeholder={t('auth.reenterPassword')}
                   />
                   <button
                     type="button"

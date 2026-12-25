@@ -164,7 +164,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
  <div className="p-6 hidden md:flex items-center gap-3">
  <div>
  <h1 className="text-2xl font-bold text-mono-text leading-tight uppercase tracking-wide">SAHAYA</h1>
- <p className="text-mono-muted text-[11px] font-medium tracking-wide mt-0.5">Service Assistance</p>
+ <p className="text-mono-muted text-[11px] font-medium tracking-wide mt-0.5">{t('nav.serviceAssistance')}</p>
  </div>
  </div>
  
@@ -173,7 +173,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
  <div className="flex items-center gap-3">
  <div>
  <h1 className="text-lg font-bold text-mono-text tracking-tight leading-tight uppercase">SAHAYA</h1>
- <p className="text-mono-muted text-[10px] font-medium tracking-wider mt-0.5">Service Assistance</p>
+ <p className="text-mono-muted text-[10px] font-medium tracking-wider mt-0.5">{t('nav.serviceAssistance')}</p>
  </div>
  </div>
  <button onClick={() => setIsMobileMenuOpen(false)} className="text-mono-muted">
@@ -229,7 +229,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
  <button
  onClick={toggleLang}
  className="w-full flex items-center gap-3 px-3 py-2 mb-2 rounded-lg text-sm font-semibold text-mono-text hover:bg-mono-surface transition-colors border border-mono-border"
- aria-label="Toggle language"
+ aria-label={t('nav.toggleLanguage')}
  >
  <Globe size={18} />
  <span>{lang === 'en' ? 'മലയാളം (ML)' : 'English (EN)'}</span>

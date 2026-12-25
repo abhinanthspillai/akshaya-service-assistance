@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { Loader2, LifeBuoy, MessageSquare } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Ticket {
  id: string;
@@ -19,6 +20,7 @@ interface TicketMessage {
 }
 
 export function SupportAdmin() {
+  const { t } = useLanguage();
  const [tickets, setTickets] = useState<Ticket[]>([]);
  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
  const [messages, setMessages] = useState<TicketMessage[]>([]);
@@ -33,7 +35,7 @@ export function SupportAdmin() {
  const res = await api.get('/tickets/');
  setTickets(res.data);
  } catch {
- setError('Failed to load tickets.');
+ setError(t('err.loadTickets'));
  } finally {
  setIsLoading(false);
  }
@@ -48,7 +50,7 @@ export function SupportAdmin() {
  const res = await api.get('/tickets/' + ticket.id + '/messages');
  setMessages(res.data);
  } catch {
- setError('Failed to load ticket messages.');
+ setError(t('err.loadTicketMessages'));
  }
  };
 
@@ -59,7 +61,7 @@ export function SupportAdmin() {
  setSelectedTicket(res.data);
  setTickets(tickets.map(t => t.id === res.data.id ? res.data : t));
  } catch {
- setError('Failed to update status.');
+ setError(t('err.updateStatus'));
  }
  };
 
@@ -72,7 +74,7 @@ export function SupportAdmin() {
  setMessages([...messages, res.data]);
  setNewMessage('');
  } catch {
- setError('Failed to send message.');
+ setError(t('err.sendMessageFailed'));
  } finally {
  setIsSending(false);
  }
@@ -93,8 +95,8 @@ export function SupportAdmin() {
  <LifeBuoy className="text-mono-text" size={24} />
  </div>
  <div>
- <h1 className="text-3xl font-bold text-mono-text">Support Tickets</h1>
- <p className="text-mono-muted mt-1">Manage and respond to citizen support queries</p>
+ <h1 className="text-3xl font-bold text-mono-text">{t('nav.supportTickets')}</h1>
+ <p className="text-mono-muted mt-1">{t('admin.manageSupportTickets')}</p>
  </div>
  </div>
 
@@ -128,7 +130,7 @@ export function SupportAdmin() {
  </div>
  ))}
  {tickets.length === 0 && (
- <div className="p-4 text-center text-sm text-mono-muted">No tickets found.</div>
+ <div className="p-4 text-center text-sm text-mono-muted">{t('admin.noTicketsFound')}</div>
  )}
  </div>
  </div>
@@ -160,7 +162,7 @@ export function SupportAdmin() {
 
  <div className="flex-1 overflow-y-auto p-6 space-y-4">
  {messages.length === 0 ? (
- <p className="text-sm text-mono-muted text-center py-8">No messages in this ticket.</p>
+ <p className="text-sm text-mono-muted text-center py-8">{t('admin.noMessagesInTicket')}</p>
  ) : (
  messages.map(msg => (
  <div key={msg.id} className="p-4 rounded-[16px] border border-mono-muted/20 bg-mono-bg">
@@ -177,7 +179,7 @@ export function SupportAdmin() {
  type="text"
  value={newMessage}
  onChange={e => setNewMessage(e.target.value)}
- placeholder="Type your reply..."
+ placeholder={t('admin.typeReply')}
  required
  className="flex-1 rounded-[16px] border border-mono-muted/20 px-4 py-2 text-sm focus:border-blue-600 focus:ring-1 focus:ring-ink-900"
  />
@@ -194,7 +196,7 @@ export function SupportAdmin() {
  ) : (
  <div className="flex-1 flex flex-col items-center justify-center text-mono-muted p-8">
  <MessageSquare size={48} className="mb-4 opacity-20" />
- <p>Select a ticket from the list to view details</p>
+ <p>{t('admin.selectTicketToView')}</p>
  </div>
  )}
  </div>

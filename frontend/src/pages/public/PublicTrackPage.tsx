@@ -113,15 +113,15 @@ export function PublicTrackPage() {
               <div className="text-lg font-bold text-mono-text">{result.service_name}</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-mono-muted pt-2 border-t border-mono-border">
                 <div>
-                  <div className="font-semibold text-mono-text">Submitted</div>
+                  <div className="font-semibold text-mono-text">{t('status.SUBMITTED')}</div>
                   <div>{result.submitted_at ? new Date(result.submitted_at).toLocaleString() : '—'}</div>
                 </div>
                 <div>
-                  <div className="font-semibold text-mono-text">Last Updated</div>
+                  <div className="font-semibold text-mono-text">{t('citizen.lastUpdated')}</div>
                   <div>{new Date(result.updated_at).toLocaleString()}</div>
                 </div>
                 <div>
-                  <div className="font-semibold text-mono-text">Completed</div>
+                  <div className="font-semibold text-mono-text">{t('status.COMPLETED')}</div>
                   <div>{result.completed_at ? new Date(result.completed_at).toLocaleString() : '—'}</div>
                 </div>
               </div>

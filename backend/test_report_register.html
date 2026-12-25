@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Test Report - Registration Test Case</title>
+  <style>
+    body {
+      font-family: "Times New Roman", Times, serif;
+      background-color: #f7f9fa;
+      margin: 0;
+      padding: 30px;
+      color: #000;
+    }
+    .report-container {
+      max-width: 850px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 30px 40px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      border-radius: 4px;
+    }
+    h2.report-header {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 4px;
+      color: #000;
+    }
+    h3.test-case-num {
+      font-size: 16px;
+      font-weight: bold;
+      margin-top: 0;
+      margin-bottom: 18px;
+      color: #000;
+    }
+    table.report-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.5px solid #000000;
+      font-size: 13.5px;
+      line-height: 1.4;
+    }
+    table.report-table th, 
+    table.report-table td {
+      border: 1px solid #000000;
+      padding: 8px 10px;
+      vertical-align: middle;
+    }
+    .project-name-row {
+      font-weight: bold;
+      text-align: left;
+      font-size: 14.5px;
+    }
+    .module-title-row {
+      font-weight: bold;
+      text-align: center;
+      font-size: 15px;
+    }
+    .cell-label {
+      font-weight: bold;
+    }
+    .steps-header th {
+      font-weight: bold;
+      text-align: center;
+      font-size: 13.5px;
+    }
+    .text-center {
+      text-align: center;
+    }
+    .text-pass {
+      text-align: center;
+      font-weight: 500;
+    }
+    .post-condition-cell {
+      padding: 10px;
+    }
+    @media print {
+      body {
+        background: transparent;
+        padding: 0;
+      }
+      .report-container {
+        box-shadow: none;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="report-container">
+    <h2 class="report-header">Test Report</h2>
+    <h3 class="test-case-num">Test Case 2</h3>
+
+    <table class="report-table">
+      <!-- Project Name Row -->
+      <tr>
+        <td colspan="6" class="project-name-row">
+          Project Name: Smart Governance and Civic Corporation System (SGCS)
+        </td>
+      </tr>
+
+      <!-- Test Case Category Heading -->
+      <tr>
+        <td colspan="6" class="module-title-row">
+          Registration Test Case
+        </td>
+      </tr>
+
+      <!-- Metadata Row 1 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Test Case ID:</span> Test_2</td>
+        <td colspan="3"><span class="cell-label">Test Designed By:</span> Edson Edwin Ninan</td>
+      </tr>
+
+      <!-- Metadata Row 2 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Test Priority (Low/Medium/High):</span> High</td>
+        <td colspan="3"><span class="cell-label">Test Designed Date:</span> 22/10/2026</td>
+      </tr>
+
+      <!-- Metadata Row 3 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Module Name:</span> Registration page</td>
+        <td colspan="3"><span class="cell-label">Test Executed By:</span> Dr. Mintu Movi</td>
+      </tr>
+
+      <!-- Metadata Row 4 -->
+      <tr>
+        <td colspan="3"><span class="cell-label">Test Title:</span> Verify user registration with valid details.</td>
+        <td colspan="3"><span class="cell-label">Test Execution Date:</span> 22/10/2026</td>
+      </tr>
+
+      <!-- Description Row -->
+      <tr>
+        <td style="width: 15%; font-weight: bold;">Description:</td>
+        <td colspan="5">User inputs valid personal details, ward, and password to create an account.</td>
+      </tr>
+
+      <!-- Pre-Condition Row -->
+      <tr>
+        <td colspan="6">
+          <span class="cell-label">Pre-Condition:</span> User does not have an existing account with the given email address.
+        </td>
+      </tr>
+
+      <!-- Steps Table Header -->
+      <tr class="steps-header">
+        <th style="width: 7%;">Step</th>
+        <th style="width: 20%;">Test Step</th>
+        <th style="width: 25%;">Test Data</th>
+        <th style="width: 25%;">Expected Result</th>
+        <th style="width: 15%;">Actual Result</th>
+        <th style="width: 8%;">Status<br>(Pass/Fail)</th>
+      </tr>
+
+      <!-- Step 1 -->
+      <tr>
+        <td class="text-center">1</td>
+        <td>Navigate to the registration page</td>
+        <td>http://localhost:5173/register</td>
+        <td>Display registration page</td>
+        <td>Registration page displayed</td>
+        <td class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 2 -->
+      <tr>
+        <td class="text-center">2</td>
+        <td>Valid full name entered</td>
+        <td>Full Name: Rahul Sharma</td>
+        <td rowspan="4">User personal details should be validated and accepted without errors.</td>
+        <td rowspan="4">Details validated and accepted.</td>
+        <td rowspan="4" class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 3 -->
+      <tr>
+        <td class="text-center">3</td>
+        <td>Valid email address entered</td>
+        <td>Email: test_citizen@example.com</td>
+      </tr>
+
+      <!-- Step 4 -->
+      <tr>
+        <td class="text-center">4</td>
+        <td>Valid mobile phone number entered</td>
+        <td>Mobile: 9876543210</td>
+      </tr>
+
+      <!-- Step 5 -->
+      <tr>
+        <td class="text-center">5</td>
+        <td>Residential address entered</td>
+        <td>Address: Flat 402, Green Valley, Ward 1</td>
+      </tr>
+
+      <!-- Step 6 -->
+      <tr>
+        <td class="text-center">6</td>
+        <td>Valid password and confirm password entered</td>
+        <td>Password: Citizen@123</td>
+        <td rowspan="2">Citizen should enter the main page.</td>
+        <td rowspan="2">Citizen entered the main page.</td>
+        <td rowspan="2" class="text-pass">Pass</td>
+      </tr>
+
+      <!-- Step 7 -->
+      <tr>
+        <td class="text-center">7</td>
+        <td>Click on Register button</td>
+        <td>Terms: Agreed</td>
+      </tr>
+
+      <!-- Post-Condition Row -->
+      <tr>
+        <td colspan="6" class="post-condition-cell">
+          <span class="cell-label">Post-Condition:</span> User details are verified and the citizen account is registered successfully in the database.
+        </td>
+      </tr>
+    </table>
+  </div>
+
+</body>
+</html>

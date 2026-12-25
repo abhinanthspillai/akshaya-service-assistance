@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { tVisit } from '../../utils/i18n';
 import { Search, ExternalLink, CheckCircle2, XCircle, HelpCircle, Loader2 } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface SchemeItem {
   id: string;
@@ -30,6 +31,7 @@ interface EligibilityResult {
 }
 
 export function SchemeDirectory() {
+  const { t } = useLanguage();
   const [schemes, setSchemes] = useState<SchemeItem[]>([]);
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
@@ -100,7 +102,7 @@ export function SchemeDirectory() {
             <Search size={16} className="absolute left-3 top-2.5 text-mono-muted" />
             <input
               type="text"
-              placeholder="Search schemes or departments..."
+              placeholder={t('schemes.searchPlaceholder')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="w-full pl-9 pr-3 py-2 rounded-xl border border-mono-border text-sm"
@@ -108,7 +110,7 @@ export function SchemeDirectory() {
           </div>
           <input
             type="text"
-            placeholder="Filter by category..."
+            placeholder={t('schemes.categoryPlaceholder')}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-mono-border text-sm"
@@ -191,7 +193,7 @@ export function SchemeDirectory() {
 
           <form onSubmit={handleCheck} className="space-y-4">
             {questions.length === 0 ? (
-              <p className="text-sm text-mono-muted">No eligibility questions configured for this scheme.</p>
+              <p className="text-sm text-mono-muted">{t('schemes.noQuestions')}</p>
             ) : (
               questions.map((qn) => (
                 <div key={qn.id} className="space-y-1">
@@ -204,9 +206,9 @@ export function SchemeDirectory() {
                       onChange={(e) => setAnswers((p) => ({ ...p, [qn.question_key]: e.target.value }))}
                       className="rounded-xl border border-mono-border px-3 py-2 text-sm bg-white"
                     >
-                      <option value="">Select...</option>
-                      <option value="true">Yes</option>
-                      <option value="false">No</option>
+                      <option value="">{t('common.selectEllipsis')}</option>
+                      <option value="true">{t('common.yes')}</option>
+                      <option value="false">{t('common.no')}</option>
                     </select>
                   ) : (
                     <input

@@ -16,6 +16,7 @@ import {
   FileCheck2
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface ServiceItem {
   id: string;
@@ -37,6 +38,7 @@ const TYPE_DESCRIPTIONS: Record<string, { label: string; color: string }> = {
 };
 
 export function ServiceManagement() {
+  const { t } = useLanguage();
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -86,7 +88,7 @@ export function ServiceManagement() {
       const res = await api.get<ServiceItem[]>('/services/?active=false&limit=200');
       setServices(res.data);
     } catch {
-      setError('Failed to fetch services catalogue. Please verify backend connection.');
+      setError(t('err.fetchServicesCatalogue'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -224,7 +226,7 @@ export function ServiceManagement() {
             <Layers size={24} />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">Service Catalogue</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">{t('nav.serviceCatalogue')}</h1>
             <p className="text-mono-muted text-sm mt-0.5">
               Government civic schemes, revenue certificates, fee structures, and document requirements
             </p>
@@ -236,10 +238,10 @@ export function ServiceManagement() {
             onClick={() => fetchServices(true)}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl border border-mono-border text-mono-text hover:bg-mono-surface transition-colors flex items-center gap-2 text-sm font-medium"
-            title="Refresh Services"
+            title={t('admin.refreshServices')}
           >
             <RefreshCw size={16} className={clsx(isRefreshing && 'animate-spin')} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{t('common.refresh')}</span>
           </button>
           <button
             onClick={() => setIsAddModalOpen(true)}
@@ -268,27 +270,27 @@ export function ServiceManagement() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Total Services</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.totalServices')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{services.length}</p>
-          <p className="text-xs text-mono-muted mt-1">Configured in e-District</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.configuredEDistrict')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Active Services</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.activeServices')}</p>
           <div className="flex items-center gap-2 mt-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{activeCount}</p>
           </div>
-          <p className="text-xs text-mono-muted mt-1">Available for citizen requests</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.availableForCitizens')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Average Fee</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.averageFee')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">₹{avgFee}</p>
-          <p className="text-xs text-mono-muted mt-1">Standard government base charge</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.standardBaseCharge')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Service Modes</p>
-          <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">3 Modes</p>
-          <p className="text-xs text-mono-muted mt-1">Fully Digital, Hybrid & Visit</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.serviceModes')}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{t('admin.threeModes')}</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.modesSubtitle')}</p>
         </div>
       </div>
 
@@ -298,7 +300,7 @@ export function ServiceManagement() {
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mono-muted" />
           <input
             type="text"
-            placeholder="Search services by title, code (e.g. INC_CERT), or keywords..."
+            placeholder={t('admin.searchServicesAdmin')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-mono-border bg-mono-surface text-mono-text text-sm focus:outline-none focus:ring-2 focus:ring-mono-text/20 focus:border-mono-text"
@@ -311,10 +313,10 @@ export function ServiceManagement() {
             onChange={(e) => setSelectedType(e.target.value)}
             className="px-3 py-2.5 rounded-xl border border-mono-border bg-mono-surface text-mono-text text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mono-text/20"
           >
-            <option value="ALL">All Delivery Modes</option>
-            <option value="A">Fully Digital</option>
-            <option value="B">Hybrid Service</option>
-            <option value="C">In-Person Visit Required</option>
+            <option value="ALL">{t('admin.allDeliveryModes')}</option>
+            <option value="A">{t('admin.fullyDigital')}</option>
+            <option value="B">{t('admin.hybridService')}</option>
+            <option value="C">{t('admin.inPersonVisit')}</option>
           </select>
 
           <div className="inline-flex rounded-xl border border-mono-border p-1 bg-mono-surface">
@@ -360,12 +362,12 @@ export function ServiceManagement() {
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center text-mono-muted">
             <Loader2 className="animate-spin text-mono-text mb-3" size={36} />
-            <p className="text-sm">Loading service catalogue...</p>
+            <p className="text-sm">{t('admin.loadingServices')}</p>
           </div>
         ) : filteredServices.length === 0 ? (
           <div className="py-16 text-center text-mono-muted">
             <Layers size={40} className="mx-auto text-mono-muted/40 mb-3" />
-            <p className="text-base font-semibold text-mono-text">No services found</p>
+            <p className="text-base font-semibold text-mono-text">{t('services.noneFound')}</p>
             <p className="text-xs text-mono-muted mt-1">
               {searchTerm || selectedType !== 'ALL' || statusFilter !== 'ALL'
                 ? 'Try broadening your search or filter options.'
@@ -377,12 +379,12 @@ export function ServiceManagement() {
             <table className="w-full text-left text-sm text-mono-text">
               <thead className="bg-mono-surface border-b border-mono-border text-xs uppercase font-bold text-mono-muted tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">Service Name & Code</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Base Fee</th>
-                  <th className="px-6 py-4">Retention</th>
-                  <th className="px-6 py-4 text-center">Status</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-4">{t('admin.serviceNameCode')}</th>
+                  <th className="px-6 py-4">{t('admin.category')}</th>
+                  <th className="px-6 py-4">{t('citizen.baseFee')}</th>
+                  <th className="px-6 py-4">{t('admin.retention')}</th>
+                  <th className="px-6 py-4 text-center">{t('common.status')}</th>
+                  <th className="px-6 py-4 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-mono-border">
@@ -449,7 +451,7 @@ export function ServiceManagement() {
                               : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200',
                             togglingServiceId === service.id && 'opacity-50 cursor-wait'
                           )}
-                          title="Click to toggle active status"
+                          title={t('admin.toggleActiveStatus')}
                         >
                           {togglingServiceId === service.id ? (
                             <Loader2 size={12} className="animate-spin" />
@@ -500,7 +502,7 @@ export function ServiceManagement() {
                 <div className="w-8 h-8 rounded-lg bg-mono-text text-mono-bg flex items-center justify-center">
                   <Plus size={18} />
                 </div>
-                <h3 className="text-lg font-bold text-mono-text">Add e-Governance Service</h3>
+                <h3 className="text-lg font-bold text-mono-text">{t('admin.addService')}</h3>
               </div>
               <button
                 onClick={() => setIsAddModalOpen(false)}
@@ -571,9 +573,9 @@ export function ServiceManagement() {
                     onChange={(e) => setNewService({ ...newService, service_type: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-mono-border bg-mono-surface text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mono-text/20"
                   >
-                    <option value="A">Fully Digital (Online Processing)</option>
-                    <option value="B">Hybrid (Online & Verification)</option>
-                    <option value="C">In-Person (Physical Visit Required)</option>
+                    <option value="A">{t('admin.modeADesc')}</option>
+                    <option value="B">{t('admin.modeBDesc')}</option>
+                    <option value="C">{t('admin.modeCDesc')}</option>
                   </select>
                 </div>
 
@@ -637,7 +639,7 @@ export function ServiceManagement() {
                   <Edit3 size={18} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-mono-text">Edit Service Configuration</h3>
+                  <h3 className="text-base font-bold text-mono-text">{t('admin.editServiceConfig')}</h3>
                   <p className="text-xs text-mono-muted font-mono">{editingService.code}</p>
                 </div>
               </div>
@@ -691,9 +693,9 @@ export function ServiceManagement() {
                   onChange={(e) => setEditForm({ ...editForm, service_type: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-mono-border bg-mono-surface text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mono-text/20"
                 >
-                  <option value="A">Type A: Fully Digital • Online Processing</option>
-                  <option value="B">Type B: Hybrid • Online & Verification</option>
-                  <option value="C">Type C: In-Person • Physical Visit Required</option>
+                  <option value="A">{t('admin.typeADesc')}</option>
+                  <option value="B">{t('admin.typeBDesc')}</option>
+                  <option value="C">{t('admin.typeCDesc')}</option>
                 </select>
               </div>
 
