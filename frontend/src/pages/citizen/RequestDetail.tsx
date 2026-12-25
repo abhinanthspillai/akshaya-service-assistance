@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Loader2, ArrowLeft, MapPin, Upload, FileText, CalendarClock, MessageSquare, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
 import { tVisit } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 
@@ -16,6 +17,7 @@ interface ServiceRequest {
  submitted_at: string | null;
  created_at: string;
  selected_centre_id: string | null;
+ tracking_code?: string | null;
 }
 
 interface ServiceRequirement {
@@ -83,6 +85,7 @@ interface RequestPayment {
 interface CompletedOutput {
  id: string;
  collection_instructions: string | null;
+ verification_code?: string | null;
  created_at: string;
 }
 
@@ -508,7 +511,7 @@ export function RequestDetail() {
 
  if (!request) return null;
 
- const statusColor = STATUS_COLORS[request.status] || 'bg-mono-bg text-mono-muted';
+ const statusColor = getStatusColorClass(request.status);
  const currentDocumentByRequirement = new Map(
  documents.filter((doc) => doc.is_current).map((doc) => [doc.requirement_id, doc])
  );
@@ -536,9 +539,19 @@ export function RequestDetail() {
  <div className="p-8 border-b border-mono-muted/20 bg-white /50 to-white">
  <div className="flex items-center gap-3 mb-4 justify-between">
  <div className="flex items-center gap-3">
- <span className={('px-3 py-1 rounded-full text-sm font-medium ' + statusColor)}>
+ <span className={('px-3 py-1 rounded-full text-sm font-medium border ' + statusColor)}>
  {formatStatus(request.status)}
  </span>
+ {request.tracking_code && (
+ <a
+ href={`/track/${request.tracking_code}`}
+ target="_blank"
+ rel="noreferrer"
+ className="px-2.5 py-1 rounded-full text-xs font-mono bg-mono-surface border border-mono-border text-mono-text hover:underline"
+ >
+ Track: {request.tracking_code}
+ </a>
+ )}
  </div>
  <div className="flex items-center gap-2">
  {!['DRAFT', 'SUBMITTED', 'WAITING_FOR_CENTRE'].includes(request.status) && (

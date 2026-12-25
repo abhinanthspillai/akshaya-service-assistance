@@ -246,6 +246,14 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
         "POST",
         "/api/v1/requests/{request_id}/documents/attach-from-vault",
     ): "Citizen owner-only endpoint to copy a private vault document into a service request.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/output/certificate",
+    ): "Assigned staff endpoint to upload completed certificate and generate verification code.",
+    (
+        "GET",
+        "/api/v1/requests/{request_id}/output/certificate",
+    ): "Authorized participant endpoint to download the completed certificate file.",
 }
 
 CROSS_CENTRE_COVERED_ROUTES = {

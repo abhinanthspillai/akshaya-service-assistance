@@ -1,4 +1,5 @@
 import json
+import secrets
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
@@ -41,6 +42,7 @@ from app.models.service import (
 )
 from app.models.user import User
 from app.models.vault import FamilyMember, VaultDocument
+from app.models.verification import CertificateVerification
 from app.schemas.vault import AttachFromVaultRequest
 from app.schemas.document import (
     RequestDocumentResponse,
@@ -261,6 +263,7 @@ def create_request(
         service_name_snapshot=service.name,
         fee_snapshot=service.base_fee,
         applicant_snapshot=applicant_snapshot,
+        tracking_code=f"SHY-{secrets.token_hex(6).upper()}",
     )
     session.add(service_request)
     session.commit()
@@ -3270,7 +3273,135 @@ def get_request_output(
     if not output:
         raise HTTPException(status_code=404, detail="Output not found")
 
-    return output
+    ver = session.scalar(
+        select(CertificateVerification).where(CertificateVerification.output_id == output.id)
+    )
+    return CompletedOutputResponse(
+        id=output.id,
+        request_id=output.request_id,
+        created_by_id=output.created_by_id,
+        original_filename=output.original_filename,
+        content_type=output.content_type,
+        collection_instructions=output.collection_instructions,
+        fee_collected=output.fee_collected,
+        amount=float(output.amount) if output.amount is not None else None,
+        note=output.note,
+        created_at=output.created_at,
+        verification_code=ver.verification_code if ver else None,
+    )
+
+
+@router.post("/{request_id}/output/certificate", response_model=CompletedOutputResponse)
+async def upload_completed_certificate(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserEmployee,
+    file: Annotated[UploadFile, File()],
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    _verify_active_assignment(current_user, service_request, session)
+    if service_request.status not in {"COMPLETED", "CLOSED"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Certificate can only be uploaded for completed or closed requests",
+        )
+
+    output = session.scalar(select(CompletedOutput).where(CompletedOutput.request_id == request_id))
+    if not output:
+        raise HTTPException(status_code=404, detail="Completed output record not found")
+
+    content_type = file.content_type or "application/octet-stream"
+    original_filename = PurePath(file.filename or "certificate.pdf").name[:255] or "certificate.pdf"
+    suffix = Path(original_filename).suffix.lower()
+    allowed_extensions = _ALLOWED_EXTENSIONS_BY_MIME.get(content_type)
+    if not allowed_extensions or suffix not in allowed_extensions:
+        raise HTTPException(status_code=422, detail="Unsupported certificate file type")
+
+    try:
+        data = await file.read()
+    finally:
+        await file.close()
+
+    size = len(data)
+    if size == 0:
+        raise HTTPException(status_code=422, detail="Uploaded certificate must not be empty")
+    if size > get_settings().max_upload_size_bytes:
+        raise HTTPException(status_code=413, detail="Uploaded certificate exceeds allowed size")
+
+    storage_key = _write_private_upload(
+        request_id=request_id,
+        original_filename=original_filename,
+        data=data,
+    )
+    file_hash = sha256(data).hexdigest()
+
+    output.storage_key = storage_key
+    output.original_filename = original_filename
+    output.content_type = content_type
+    session.add(output)
+
+    ver = session.scalar(
+        select(CertificateVerification).where(CertificateVerification.output_id == output.id)
+    )
+    if not ver:
+        ver = CertificateVerification(
+            request_id=request_id,
+            output_id=output.id,
+            verification_code=f"VRF-{secrets.token_hex(8).upper()}",
+            file_sha256=file_hash,
+            issued_by_centre_id=service_request.selected_centre_id,
+        )
+    else:
+        ver.file_sha256 = file_hash
+        ver.issued_at = datetime.now(tz=UTC)
+    session.add(ver)
+    session.commit()
+    session.refresh(output)
+    session.refresh(ver)
+
+    return CompletedOutputResponse(
+        id=output.id,
+        request_id=output.request_id,
+        created_by_id=output.created_by_id,
+        original_filename=output.original_filename,
+        content_type=output.content_type,
+        collection_instructions=output.collection_instructions,
+        fee_collected=output.fee_collected,
+        amount=float(output.amount) if output.amount is not None else None,
+        note=output.note,
+        created_at=output.created_at,
+        verification_code=ver.verification_code,
+    )
+
+
+@router.get("/{request_id}/output/certificate")
+def download_completed_certificate(
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> FileResponse:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    _verify_request_access(current_user, service_request, session)
+
+    output = session.scalar(select(CompletedOutput).where(CompletedOutput.request_id == request_id))
+    if not output or not output.storage_key:
+        raise HTTPException(status_code=404, detail="Certificate file not found")
+
+    root = Path(get_settings().file_storage_path).resolve()
+    file_path = (root / output.storage_key).resolve()
+    if root not in file_path.parents or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Certificate file not found in storage")
+
+    return FileResponse(
+        path=file_path,
+        media_type=output.content_type or "application/octet-stream",
+        filename=output.original_filename or "certificate.pdf",
+    )
 
 
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)

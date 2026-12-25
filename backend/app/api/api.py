@@ -8,6 +8,7 @@ from app.api.endpoints import (
     conversations,
     escalations,
     notifications,
+    public,
     requests,
     schemes,
     services,
@@ -37,6 +38,7 @@ api_router.include_router(vault.vault_router, prefix="/vault", tags=["vault"])
 api_router.include_router(schemes.schemes_router, prefix="/schemes", tags=["schemes"])
 api_router.include_router(schemes.eligibility_router, prefix="/eligibility", tags=["eligibility"])
 api_router.include_router(schemes.admin_schemes_router, prefix="/admin", tags=["admin schemes"])
+api_router.include_router(public.router, prefix="/public", tags=["public"])
 api_router.include_router(users.router, prefix="/users", tags=["users"])
 # Convenience redirect/inclusion for /me/pending-otp as specified in spec
 api_router.add_api_route(
