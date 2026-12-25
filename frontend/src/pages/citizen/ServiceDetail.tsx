@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Loader2, ArrowLeft, FileCheck } from 'lucide-react';
 import { formatFee } from '../../utils/format';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceDetail {
   id: string;
@@ -25,6 +26,7 @@ interface ServiceDetail {
 }
 
 export function ServiceDetail() {
+  const { t } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const [service, setService] = useState<ServiceDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,7 +39,7 @@ export function ServiceDetail() {
         const res = await api.get(`/services/${id || ''}`);
         setService(res.data);
       } catch {
-        setError('Failed to load service details.');
+        setError(t('err.loadServiceDetails'));
       } finally {
         setIsLoading(false);
       }
@@ -128,8 +130,8 @@ export function ServiceDetail() {
               <FileCheck size={20} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-mono-text">Document Requirements</h2>
-              <p className="text-xs text-mono-muted mt-0.5">Please ensure you have these documents available before initiating your request.</p>
+              <h2 className="text-lg font-bold text-mono-text">{t('services.docRequirements')}</h2>
+              <p className="text-xs text-mono-muted mt-0.5">{t('services.ensureDocsAvailable')}</p>
             </div>
           </div>
           

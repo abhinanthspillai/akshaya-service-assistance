@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 export interface GaugeProps {
  completed: number;
  inProgress: number;
@@ -6,6 +7,7 @@ export interface GaugeProps {
 }
 
 export function Gauge({ completed, inProgress, needsAttention, total }: GaugeProps) {
+  const { t } = useLanguage();
  const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
  
  const radius = 60;
@@ -43,7 +45,7 @@ export function Gauge({ completed, inProgress, needsAttention, total }: GaugePro
  </svg>
  <div className="absolute bottom-1 flex flex-col items-center leading-tight">
  <span className="text-3xl font-bold text-mono-text">{completionRate}%</span>
- <span className="text-xs text-mono-muted font-medium">Completed</span>
+ <span className="text-xs text-mono-muted font-medium">{t('status.COMPLETED')}</span>
  </div>
  </div>
 
@@ -51,28 +53,28 @@ export function Gauge({ completed, inProgress, needsAttention, total }: GaugePro
  <div>
  <div className="flex items-center gap-2 mb-1">
  <div className="w-2 h-2 rounded-full bg-blue-600/100"></div>
- <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">Completed</span>
+ <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">{t('status.COMPLETED')}</span>
  </div>
  <span className="text-xl font-bold text-mono-text">{completed}</span>
  </div>
  <div>
  <div className="flex items-center gap-2 mb-1">
  <div className="w-2 h-2 rounded-full bg-sky-500"></div>
- <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">In Progress</span>
+ <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">{t('citizen.inProgress')}</span>
  </div>
  <span className="text-xl font-bold text-mono-text">{inProgress}</span>
  </div>
  <div>
  <div className="flex items-center gap-2 mb-1">
  <div className="w-2 h-2 rounded-full bg-blue-600"></div>
- <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">Action Needed</span>
+ <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">{t('gauge.actionNeeded')}</span>
  </div>
  <span className="text-xl font-bold text-mono-text">{needsAttention}</span>
  </div>
  <div>
  <div className="flex items-center gap-2 mb-1">
  <div className="w-2 h-2 rounded-full bg-ink-200"></div>
- <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">Total</span>
+ <span className="text-xs text-mono-muted font-medium uppercase tracking-wide">{t('gauge.total')}</span>
  </div>
  <span className="text-xl font-bold text-mono-text">{total}</span>
  </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Eye, EyeOff, Loader2, Building2, User as UserIcon, ShieldAlert } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface CentreOption {
   id: string;
@@ -12,6 +13,7 @@ interface CentreOption {
 }
 
 export function RegisterForm() {
+  const { t } = useLanguage();
   const [role, setRole] = useState<'citizen' | 'centre_employee' | 'centre_administrator'>('citizen');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,7 +40,7 @@ export function RegisterForm() {
           }
         })
         .catch(() => {
-          setError('Failed to load Akshaya centres list. Please try again.');
+          setError(t('err.loadCentresList'));
         })
         .finally(() => {
           setLoadingCentres(false);
@@ -51,17 +53,17 @@ export function RegisterForm() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('err.passwordsMismatch'));
       return;
     }
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long');
+      setError(t('err.passwordMin8'));
       return;
     }
 
     if ((role === 'centre_employee' || role === 'centre_administrator') && !centreId) {
-      setError('Please select your Akshaya Centre');
+      setError(t('err.selectCentre'));
       return;
     }
 
@@ -90,7 +92,7 @@ export function RegisterForm() {
     } catch (error) {
       const e = error as { response?: { data?: { detail?: string | { msg: string }[] } } };
       if (!e.response) {
-        setError('Backend is unavailable. Please try again later.');
+        setError(t('err.backendUnavailable'));
         return;
       }
       const data = e.response.data;
@@ -101,10 +103,10 @@ export function RegisterForm() {
         } else if (typeof data.detail === 'string') {
           setError(data.detail);
         } else {
-          setError('An unexpected error occurred.');
+          setError(t('err.unexpected'));
         }
       } else {
-        setError('Failed to create account. Please try again.');
+        setError(t('err.createAccountFailed'));
       }
     } finally {
       setIsLoading(false);
@@ -114,7 +116,7 @@ export function RegisterForm() {
   return (
     <div className="w-full max-w-sm mx-auto flex flex-col justify-start flex-1 pb-6">
       <div className="mb-5 shrink-0">
-        <h2 className="text-2xl sm:text-3xl font-bold text-ink-900 mb-1.5 text-center md:text-left">Create account</h2>
+        <h2 className="text-2xl sm:text-3xl font-bold text-ink-900 mb-1.5 text-center md:text-left">{t('auth.createAccountShort')}</h2>
         <p className="text-ink-500 text-sm text-center md:text-left">
           Access citizen services or centre management operations.
         </p>
@@ -173,7 +175,7 @@ export function RegisterForm() {
         <div className="mb-4 p-3 bg-amber-50/80 border border-amber-200/70 rounded-2xl flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed">
           <ShieldAlert size={16} className="text-amber-600 shrink-0 mt-0.5" />
           <span>
-            <strong>Employee Notice:</strong> Account requires Akshaya Centre approval before login is permitted.
+            <strong>{t('auth.employeeNotice')}</strong> Account requires Akshaya Centre approval before login is permitted.
           </span>
         </div>
       )}
@@ -182,7 +184,7 @@ export function RegisterForm() {
         <div className="mb-4 p-3 bg-blue-50/80 border border-blue-200/70 rounded-2xl flex items-start gap-2.5 text-xs text-blue-900 leading-relaxed">
           <ShieldAlert size={16} className="text-blue-600 shrink-0 mt-0.5" />
           <span>
-            <strong>Manager Notice:</strong> Account requires System Administrator verification before login. Each centre can only have one manager.
+            <strong>{t('auth.managerNotice')}</strong> Account requires System Administrator verification before login. Each centre can only have one manager.
           </span>
         </div>
       )}
@@ -196,26 +198,26 @@ export function RegisterForm() {
 
       <form onSubmit={handleSubmit} className="space-y-4" data-testid="register-form">
         <div>
-          <label className="block text-sm font-semibold text-ink-900 mb-1.5">Full Name</label>
+          <label className="block text-sm font-semibold text-ink-900 mb-1.5">{t('auth.fullName')}</label>
           <input
             type="text"
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             className="w-full px-4 py-3 bg-ink-50/50 rounded-2xl border border-ink-100 focus:bg-white focus:border-ink-900 focus:ring-4 focus:ring-ink-900/10 outline-none transition-all placeholder:text-ink-400 text-ink-900"
-            placeholder="John Doe"
+            placeholder={t('auth.namePlaceholder')}
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-ink-900 mb-1.5">Your email</label>
+          <label className="block text-sm font-semibold text-ink-900 mb-1.5">{t('auth.yourEmail')}</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full px-4 py-3 bg-ink-50/50 rounded-2xl border border-ink-100 focus:bg-white focus:border-ink-900 focus:ring-4 focus:ring-ink-900/10 outline-none transition-all placeholder:text-ink-400 text-ink-900"
-            placeholder="example@gmail.com"
+            placeholder={t('auth.emailPlaceholder')}
           />
         </div>
 
@@ -237,7 +239,7 @@ export function RegisterForm() {
                 onChange={(e) => setCentreId(e.target.value)}
                 className="w-full px-4 py-3 bg-ink-50/50 rounded-2xl border border-ink-100 focus:bg-white focus:border-ink-900 focus:ring-4 focus:ring-ink-900/10 outline-none transition-all text-ink-900 text-sm"
               >
-                <option value="" disabled>Select an Akshaya Centre</option>
+                <option value="" disabled>{t('auth.selectCentre')}</option>
                 {centres.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.district})
@@ -250,7 +252,7 @@ export function RegisterForm() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-ink-900 mb-1.5">Password</label>
+            <label className="block text-sm font-semibold text-ink-900 mb-1.5">{t('auth.password')}</label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
@@ -271,7 +273,7 @@ export function RegisterForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-ink-900 mb-1.5">Confirm</label>
+            <label className="block text-sm font-semibold text-ink-900 mb-1.5">{t('auth.confirm')}</label>
             <input
               type={showPassword ? 'text' : 'password'}
               required

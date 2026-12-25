@@ -14,7 +14,31 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Avatar } from '../../components/ui/Avatar';
 import { AccountRequestsSection } from '../../components/admin/AccountRequestsSection';
 import { api } from '../../lib/api';
+import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
+
+interface PlatformAnalytics {
+  total_centres: number;
+  active_centres: number;
+  total_requests: number;
+  open_escalations: number;
+  status_counts: Record<string, number>;
+  centres_summary: Array<{
+    centre_id: string;
+    centre_name: string;
+    district: string;
+    total_requests: number;
+    completed_requests: number;
+    active_requests: number;
+  }>;
+  top_services: Array<{
+    service_id: string;
+    service_name: string;
+    request_count: number;
+  }>;
+}
 
 interface AuditItem {
   id: string;
@@ -26,6 +50,7 @@ interface AuditItem {
 }
 
 export function SysAdminDashboard() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -37,6 +62,7 @@ export function SysAdminDashboard() {
   const [openTicketsCount, setOpenTicketsCount] = useState<number>(0);
   const [recentAudits, setRecentAudits] = useState<AuditItem[]>([]);
   const [totalApplications, setTotalApplications] = useState<number>(0);
+  const [platformAnalytics, setPlatformAnalytics] = useState<PlatformAnalytics | null>(null);
 
   // Chart hover state
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
@@ -106,13 +132,19 @@ export function SysAdminDashboard() {
       // graceful fallback
     }
 
-    // 5. Fetch citizen requests count
+    // 5. Fetch platform analytics
     try {
-      const reqRes = await api.get('/requests/?limit=100');
-      const total = reqRes.data?.total || reqRes.data?.items?.length || 0;
-      setTotalApplications(total > 0 ? total : 3224);
+      const analyticsRes = await api.get<PlatformAnalytics>('/analytics/platform');
+      setPlatformAnalytics(analyticsRes.data);
+      setTotalApplications(analyticsRes.data.total_requests);
     } catch {
-      setTotalApplications(3224);
+      try {
+        const reqRes = await api.get('/requests/?limit=100');
+        const total = reqRes.data?.total || reqRes.data?.items?.length || 0;
+        setTotalApplications(total > 0 ? total : 0);
+      } catch {
+        setTotalApplications(0);
+      }
     }
   };
 
@@ -191,7 +223,7 @@ export function SysAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Citizen Requests</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.citizenRequests')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <FileText size={20} />
             </div>
@@ -201,7 +233,7 @@ export function SysAdminDashboard() {
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
               <span className="flex items-center gap-1.5 text-emerald-600 font-medium">
                 <TrendingUp size={14} />
-                <span>+14.8% volume this week</span>
+                <span>{t('admin.volumeThisWeek')}</span>
               </span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
@@ -214,7 +246,7 @@ export function SysAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Akshaya Centres</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.akshayaCentres')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <Building2 size={20} />
             </div>
@@ -225,7 +257,7 @@ export function SysAdminDashboard() {
               <span className="text-xs text-mono-muted font-medium">/ {totalCentres || 12} Registered</span>
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
-              <span>Operational in Kerala</span>
+              <span>{t('admin.operationalInKerala')}</span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -242,7 +274,7 @@ export function SysAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Pending Approvals</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.pendingApprovals')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <Users size={20} />
             </div>
@@ -257,7 +289,7 @@ export function SysAdminDashboard() {
               )}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
-              <span>Staff & Manager registrations</span>
+              <span>{t('admin.staffManagerRegs')}</span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -269,7 +301,7 @@ export function SysAdminDashboard() {
           className="bg-white p-6 rounded-2xl border border-mono-border shadow-sm flex flex-col justify-between cursor-pointer hover:border-mono-text transition-all group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">Active Support Tickets</span>
+            <span className="text-xs font-bold text-mono-muted uppercase tracking-wider">{t('admin.activeSupportTickets')}</span>
             <div className="w-10 h-10 rounded-xl bg-mono-surface group-hover:bg-mono-text group-hover:text-mono-bg transition-colors flex items-center justify-center text-mono-text">
               <LifeBuoy size={20} />
             </div>
@@ -277,7 +309,7 @@ export function SysAdminDashboard() {
           <div className="mt-4">
             <div className="text-3xl font-extrabold text-mono-text">{openTicketsCount}</div>
             <div className="flex items-center justify-between mt-1 text-xs text-mono-muted">
-              <span>Citizen inquiries</span>
+              <span>{t('admin.citizenInquiries')}</span>
               <ArrowRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           </div>
@@ -291,7 +323,7 @@ export function SysAdminDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-mono-text">Application Velocity & Fulfillment</h3>
+                <h3 className="text-lg font-bold text-mono-text">{t('admin.appVelocity')}</h3>
                 <span className="px-2.5 py-0.5 rounded-full bg-mono-surface text-mono-muted text-xs font-mono font-semibold">
                   7-Day Trend
                 </span>
@@ -304,11 +336,11 @@ export function SysAdminDashboard() {
             <div className="flex items-center gap-4 text-xs font-semibold">
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-md bg-mono-text"></span>
-                <span className="text-mono-text">Submitted</span>
+                <span className="text-mono-text">{t('status.SUBMITTED')}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-md bg-blue-500"></span>
-                <span className="text-mono-text">Fulfilled</span>
+                <span className="text-mono-text">{t('admin.fulfilled')}</span>
               </div>
             </div>
           </div>
@@ -474,7 +506,7 @@ export function SysAdminDashboard() {
           <div className="mt-4 flex flex-wrap items-center justify-between text-xs text-mono-muted pt-2">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span className="font-medium">Average Processing Turnaround: <strong>26.4 Hours</strong> across Akshaya Kendras</span>
+              <span className="font-medium">{t('admin.avgTurnaround')} <strong>26.4 Hours</strong> {t('admin.acrossKendras')}</span>
             </div>
             <span className="font-mono text-mono-text font-bold">Weekly Fulfillment Rate: 93.6%</span>
           </div>
@@ -484,7 +516,7 @@ export function SysAdminDashboard() {
         <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 sm:p-8 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-lg font-bold text-mono-text">Service Demand Mix</h3>
+              <h3 className="text-lg font-bold text-mono-text">{t('admin.serviceDemandMix')}</h3>
               <span className="text-xs font-mono font-bold text-mono-muted">3,224 Total</span>
             </div>
             <p className="text-xs text-mono-muted">
@@ -523,7 +555,7 @@ export function SysAdminDashboard() {
           </div>
 
           <div className="mt-6 pt-4 border-t border-mono-border flex items-center justify-between">
-            <span className="text-xs text-mono-muted">Configured Services: <strong>{totalServices || 5}</strong></span>
+            <span className="text-xs text-mono-muted">{t('admin.configuredServices')} <strong>{totalServices || 5}</strong></span>
             <button
               onClick={() => navigate('/sysadmin/services')}
               className="text-xs font-bold text-mono-text hover:underline flex items-center gap-1"
@@ -538,7 +570,7 @@ export function SysAdminDashboard() {
       <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 sm:p-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
-            <h3 className="text-lg font-bold text-mono-text">District-Wise Operational Load & SLA Compliance</h3>
+            <h3 className="text-lg font-bold text-mono-text">{t('admin.districtLoadSla')}</h3>
             <p className="text-xs text-mono-muted mt-0.5">
               Performance metrics and on-time processing compliance by regional district headquarters
             </p>
@@ -570,7 +602,7 @@ export function SysAdminDashboard() {
 
               <div className="mt-4 pt-3 border-t border-mono-border/60">
                 <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                  <span className="text-mono-muted text-[11px]">SLA On-Time</span>
+                  <span className="text-mono-muted text-[11px]">{t('admin.slaOnTime')}</span>
                   <span className="text-emerald-600 font-bold">{dist.slaRate}%</span>
                 </div>
                 <div className="w-full bg-mono-border h-2 rounded-full overflow-hidden">
@@ -588,7 +620,7 @@ export function SysAdminDashboard() {
       {/* CORE WORKFLOW: Account Requests Section (Preserved & Enhanced) */}
       <div id="account-requests-anchor" className="space-y-4">
         <AccountRequestsSection 
-          title="Account Creation Requests (Staff & Centre Administrators)" 
+          title={t('admin.accountRequestsTitle')} 
           onUpdateBadge={(count) => setPendingRequestsCount(count)}
         />
       </div>
@@ -599,8 +631,8 @@ export function SysAdminDashboard() {
         <div className="w-full bg-white rounded-3xl border border-mono-border shadow-sm p-6 sm:p-8">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-lg font-bold text-mono-text">Live Administrative Audit Trail</h3>
-              <p className="text-xs text-mono-muted mt-0.5">Real-time security and operational events logged across Kerala</p>
+              <h3 className="text-lg font-bold text-mono-text">{t('admin.liveAuditTrail')}</h3>
+              <p className="text-xs text-mono-muted mt-0.5">{t('admin.liveAuditDesc')}</p>
             </div>
             <button
               onClick={() => navigate('/sysadmin/audit')}
@@ -641,6 +673,64 @@ export function SysAdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Real-Time Platform Analytics */}
+      {platformAnalytics && (
+        <div className="bg-white rounded-3xl border border-mono-border shadow-sm p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-bold text-mono-text">{t('admin.platformAnalytics')}</h3>
+              <p className="text-xs text-mono-muted">
+                Live breakdown across {platformAnalytics.active_centres}/{platformAnalytics.total_centres} active centres · {platformAnalytics.open_escalations} open escalations
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(platformAnalytics.status_counts).map(([st, count]) => (
+              <span key={st} className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColorClass(st)}`}>
+                {formatStatus(st)}: {count}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">{t('admin.topRequestedServices')}</h4>
+              <div className="divide-y divide-mono-border">
+                {platformAnalytics.top_services.length === 0 ? (
+                  <p className="text-xs text-mono-muted py-2">{t('admin.noServiceRequestsYet')}</p>
+                ) : (
+                  platformAnalytics.top_services.map((srv) => (
+                    <div key={srv.service_id} className="py-2 flex items-center justify-between text-xs">
+                      <span className="font-medium text-mono-text">{srv.service_name}</span>
+                      <span className="font-mono font-bold text-mono-text">{srv.request_count}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-mono-muted mb-2">{t('admin.centrePerformance')}</h4>
+              <div className="max-h-48 overflow-y-auto divide-y divide-mono-border">
+                {platformAnalytics.centres_summary.map((c) => (
+                  <div key={c.centre_id} className="py-2 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-semibold text-mono-text">{c.centre_name}</span>
+                      <span className="text-mono-muted ml-2">({c.district})</span>
+                    </div>
+                    <div className="flex gap-3 font-mono">
+                      <span>Active: {c.active_requests}</span>
+                      <span className="text-emerald-700">Done: {c.completed_requests}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

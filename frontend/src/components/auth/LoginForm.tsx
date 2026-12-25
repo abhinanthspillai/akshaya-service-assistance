@@ -4,8 +4,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../lib/api';
 import { getRoleLandingPage } from '../../App';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function LoginForm() {
+  const { t } = useLanguage();
  const [email, setEmail] = useState('');
  const [password, setPassword] = useState('');
  const [showPassword, setShowPassword] = useState(false);
@@ -40,16 +42,16 @@ export function LoginForm() {
  } catch (error) {
  const e = error as { response?: { status?: number; data?: { detail?: string } } };
  if (!e.response) {
- setError('Backend is unavailable. Please try again later.');
+ setError(t('err.backendUnavailable'));
  return;
  }
  const data = e.response.data;
  if (data && data.detail && typeof data.detail === 'string') {
  setError(data.detail);
  } else if (e.response.status === 401) {
- setError('Invalid email or password');
+ setError(t('err.invalidCredentials'));
  } else {
- setError('An unexpected error occurred. Please try again.');
+ setError(t('err.unexpectedRetry'));
  }
  } finally {
  setIsLoading(false);
@@ -58,7 +60,7 @@ export function LoginForm() {
 
  return (
  <div className="w-full max-w-sm mx-auto flex flex-col justify-center flex-1 my-auto pb-4">
- <h2 className="text-3xl font-bold text-ink-900 mb-2 text-center md:text-left">Sign in</h2>
+ <h2 className="text-3xl font-bold text-ink-900 mb-2 text-center md:text-left">{t('auth.signIn')}</h2>
  <p className="text-ink-500 mb-8 text-sm text-center md:text-left">
  Access your requests, services, and profile anytime, anywhere.
  </p>
@@ -71,7 +73,7 @@ export function LoginForm() {
 
  <form onSubmit={handleSubmit} className="space-y-5" data-testid="login-form">
  <div>
- <label className="block text-sm font-semibold text-ink-900 mb-2">Your email</label>
+ <label className="block text-sm font-semibold text-ink-900 mb-2">{t('auth.yourEmail')}</label>
  <input
  type="email"
  required
@@ -79,12 +81,12 @@ export function LoginForm() {
  value={email}
  onChange={(e) => setEmail(e.target.value)}
  className="w-full px-4 py-3 bg-ink-50/50 rounded-2xl border border-ink-100 focus:bg-white focus:border-ink-900 focus:ring-4 focus:ring-ink-900/10 outline-none transition-all placeholder:text-ink-400 text-ink-900"
- placeholder="example@gmail.com"
+ placeholder={t('auth.emailPlaceholder')}
  />
  </div>
 
  <div>
- <label className="block text-sm font-semibold text-ink-900 mb-2">Password</label>
+ <label className="block text-sm font-semibold text-ink-900 mb-2">{t('auth.password')}</label>
  <div className="relative">
  <input
  type={showPassword ? "text" : "password"}

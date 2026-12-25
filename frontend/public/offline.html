@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SAHAYA — Offline</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f9fafb;
+        color: #111827;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 1.5rem;
+      }
+      .card {
+        max-width: 440px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 24px;
+        padding: 2rem;
+        text-align: center;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+      }
+      h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
+      p { font-size: 0.9rem; color: #4b5563; line-height: 1.5; margin: 0.5rem 0; }
+      button {
+        margin-top: 1.25rem;
+        background: #111827;
+        color: #ffffff;
+        border: none;
+        border-radius: 12px;
+        padding: 0.65rem 1.25rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>You are offline / നിങ്ങൾ ഓഫ്‌ലൈനിലാണ്</h1>
+      <p>SAHAYA requires an internet connection to load your requests, documents, and certificates securely.</p>
+      <p>നിങ്ങളുടെ അപേക്ഷകളും രേഖകളും സുരക്ഷിതമായി കാണാൻ ഇന്റർനെറ്റ് കണക്ഷൻ ആവശ്യമാണ്.</p>
+      <button onclick="window.location.reload()">Retry / വീണ്ടും ശ്രമിക്കുക</button>
+    </div>
+  </body>
+</html>

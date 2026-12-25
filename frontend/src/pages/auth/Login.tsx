@@ -4,8 +4,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../lib/api';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from './AuthLayout';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function Login() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -50,14 +52,14 @@ export function Login() {
     } catch (error) {
       const e = error as { response?: { data?: { detail?: string } } };
       if (!e.response) {
-        setError('Backend is unavailable. Please try again later.');
+        setError(t('err.backendUnavailable'));
         return;
       }
       const data = e.response.data;
       if (data && data.detail && typeof data.detail === 'string') {
         setError(data.detail);
       } else {
-        setError('Invalid email or password');
+        setError(t('err.invalidCredentials'));
       }
     } finally {
       setIsLoading(false);
@@ -66,7 +68,7 @@ export function Login() {
 
   return (
     <AuthLayout>
-      <h2 className="text-3xl font-bold text-slate-900 mb-2">Sign in</h2>
+      <h2 className="text-3xl font-bold text-slate-900 mb-2">{t('auth.signIn')}</h2>
       <p className="text-slate-500 mb-8 text-sm">
         Access your requests, services, and profile anytime, anywhere.
       </p>
@@ -79,19 +81,19 @@ export function Login() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-2">Your email</label>
+          <label className="block text-sm font-semibold text-slate-900 mb-2">{t('auth.yourEmail')}</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all placeholder:text-slate-400 text-slate-900"
-            placeholder="example@gmail.com"
+            placeholder={t('auth.emailPlaceholder')}
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-2">Password</label>
+          <label className="block text-sm font-semibold text-slate-900 mb-2">{t('auth.password')}</label>
           <div className="relative">
             <input
               type={showPassword ? "text" : "password"}

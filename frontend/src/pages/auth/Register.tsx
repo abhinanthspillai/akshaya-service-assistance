@@ -3,8 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from './AuthLayout';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function Register() {
+  const { t } = useLanguage();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,12 +22,12 @@ export function Register() {
     setError('');
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('err.passwordsMismatch'));
       return;
     }
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long');
+      setError(t('err.passwordMin8'));
       return;
     }
 
@@ -41,7 +43,7 @@ export function Register() {
     } catch (error) {
       const e = error as { response?: { data?: { detail?: string | { msg: string }[] } } };
       if (!e.response) {
-        setError('Backend is unavailable. Please try again later.');
+        setError(t('err.backendUnavailable'));
         return;
       }
       const data = e.response.data;
@@ -53,10 +55,10 @@ export function Register() {
         } else if (typeof data.detail === 'string') {
           setError(data.detail);
         } else {
-          setError('An unexpected error occurred.');
+          setError(t('err.unexpected'));
         }
       } else {
-        setError('Failed to create account. Please try again.');
+        setError(t('err.createAccountFailed'));
       }
     } finally {
       setIsLoading(false);
@@ -65,7 +67,7 @@ export function Register() {
 
   return (
     <AuthLayout>
-      <h2 className="text-3xl font-bold text-slate-900 mb-2">Create an account</h2>
+      <h2 className="text-3xl font-bold text-slate-900 mb-2">{t('auth.createAccount')}</h2>
       <p className="text-slate-500 mb-8 text-sm">
         Access citizen services anytime, anywhere.
       </p>
@@ -78,32 +80,32 @@ export function Register() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-1.5">Full Name</label>
+          <label className="block text-sm font-semibold text-slate-900 mb-1.5">{t('auth.fullName')}</label>
           <input
             type="text"
             required
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all placeholder:text-slate-400 text-slate-900"
-            placeholder="John Doe"
+            placeholder={t('auth.namePlaceholder')}
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-900 mb-1.5">Your email</label>
+          <label className="block text-sm font-semibold text-slate-900 mb-1.5">{t('auth.yourEmail')}</label>
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all placeholder:text-slate-400 text-slate-900"
-            placeholder="example@gmail.com"
+            placeholder={t('auth.emailPlaceholder')}
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-slate-900 mb-1.5">Password</label>
+            <label className="block text-sm font-semibold text-slate-900 mb-1.5">{t('auth.password')}</label>
             <div className="relative">
               <input
                 type={showPassword ? "text" : "password"}
@@ -124,7 +126,7 @@ export function Register() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-900 mb-1.5">Confirm</label>
+            <label className="block text-sm font-semibold text-slate-900 mb-1.5">{t('auth.confirm')}</label>
             <input
               type={showPassword ? "text" : "password"}
               required

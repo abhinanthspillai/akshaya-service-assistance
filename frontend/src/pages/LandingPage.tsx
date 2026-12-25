@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Search,
   FileText,
@@ -17,6 +18,7 @@ import {
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const { lang, toggleLang, t } = useLanguage();
   const [activeSection, setActiveSection] = useState<'home' | 'services' | 'how-it-works'>('home');
 
   return (
@@ -39,42 +41,60 @@ export function LandingPage() {
               onClick={() => { setActiveSection('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
               className={`px-4 py-1.5 rounded-full transition-colors ${activeSection === 'home' ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'hover:text-[#1D1D1F]'}`}
             >
-              Home
+              {t('landing.home')}
             </a>
             <a 
               href="#services" 
               onClick={() => setActiveSection('services')}
               className={`px-4 py-1.5 rounded-full transition-colors ${activeSection === 'services' ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'hover:text-[#1D1D1F]'}`}
             >
-              Services
+              {t('landing.services')}
             </a>
             <a 
               href="#how-it-works" 
               onClick={() => setActiveSection('how-it-works')}
               className={`px-4 py-1.5 rounded-full transition-colors ${activeSection === 'how-it-works' ? 'bg-[#F5F5F7] text-[#1D1D1F]' : 'hover:text-[#1D1D1F]'}`}
             >
-              How it works
+              {t('landing.howItWorks')}
             </a>
             <button 
               onClick={() => navigate('/about')}
               className="px-4 py-1.5 rounded-full hover:text-[#1D1D1F] transition-colors cursor-pointer"
             >
-              About
+              {t('landing.about')}
+            </button>
+            <button
+              onClick={() => navigate('/track')}
+              className="px-4 py-1.5 rounded-full hover:text-[#1D1D1F] transition-colors cursor-pointer"
+            >
+              {t('landing.track')}
+            </button>
+            <button
+              onClick={() => navigate('/verify')}
+              className="px-4 py-1.5 rounded-full hover:text-[#1D1D1F] transition-colors cursor-pointer"
+            >
+              {t('landing.verify')}
             </button>
           </div>
 
           <div className="flex items-center gap-3">
             <button
+              onClick={toggleLang}
+              className="px-3 py-1.5 rounded-xl border border-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+            >
+              {lang === 'en' ? 'മലയാളം' : 'English'}
+            </button>
+            <button
               onClick={() => navigate('/register')}
               className="px-4 py-2 rounded-xl text-[14px] font-semibold text-mono-text hover:bg-mono-surface transition-colors"
             >
-              Register
+              {t('landing.register')}
             </button>
             <button
               onClick={() => navigate('/login')}
               className="bg-[#1D1D1F] text-white px-5 py-2 rounded-xl text-[14px] font-semibold hover:bg-black transition-colors flex items-center gap-1.5"
             >
-              Login <ArrowRight size={16} />
+              {t('landing.login')} <ArrowRight size={16} />
             </button>
           </div>
         </div>
@@ -88,7 +108,7 @@ export function LandingPage() {
         {/* Background Image sets exact aspect ratio so overlay percentages are pixel-perfect */}
         <img 
           src="/images/sahaya-hero-new.jpg" 
-          alt="SAHAYA Government Services Companion" 
+          alt={t('landing.companionAlt')} 
           className="absolute inset-0 w-full h-full block hero-animated-image object-cover opacity-90"
         />
 
@@ -107,7 +127,7 @@ export function LandingPage() {
             </div>
             
             <h1 className="text-[32px] sm:text-[44px] md:text-[52px] lg:text-[56px] font-bold tracking-tight leading-[1.05] mb-6">
-              Your Government<br/>Services Companion<br/>
+              Your Government<br/>{t('landing.servicesCompanion')}<br/>
               <span className="text-[44px] sm:text-[52px] md:text-[64px] lg:text-[76px] font-black block mt-2 tracking-tighter">SAHAYA</span>
             </h1>
             
@@ -122,7 +142,7 @@ export function LandingPage() {
                   onClick={() => navigate('/services')}
                   className="relative w-full sm:w-auto bg-[#1D1D1F] text-white px-7 py-3.5 rounded-xl text-[15px] font-medium transition-transform duration-150 ease-in-out hover:translate-x-[2px] hover:translate-y-[2px] focus:outline-none cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <FileText size={18} /> Explore Services <ArrowRight size={16} />
+                  <FileText size={18} /> {t('landing.exploreServices')} <ArrowRight size={16} />
                 </button>
               </div>
 
@@ -146,8 +166,8 @@ export function LandingPage() {
               <div onClick={() => navigate('/services')} className="relative bg-white py-2 xl:py-3 px-4 xl:px-5 rounded-2xl border border-[#E5E5EA] flex gap-3 xl:gap-4 items-center w-[210px] xl:w-[260px] cursor-pointer transition-transform duration-150 ease-in-out hover:translate-x-[2px] hover:translate-y-[2px] shadow-lg">
                 <div className="bg-[#F5F5F7] text-[#1D1D1F] p-2 xl:p-2.5 rounded-full shrink-0"><FileText size={18} strokeWidth={2} /></div>
                 <div>
-                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">Find a Service</h3>
-                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">Browse services available at Akshaya centres</p>
+                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">{t('landing.findAService')}</h3>
+                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">{t('landing.browseAtCentres')}</p>
                 </div>
               </div>
             </div>
@@ -157,8 +177,8 @@ export function LandingPage() {
               <div onClick={() => navigate('/register')} className="relative bg-white py-2 xl:py-3 px-4 xl:px-5 rounded-2xl border border-[#E5E5EA] flex gap-3 xl:gap-4 items-center w-[210px] xl:w-[260px] cursor-pointer transition-transform duration-150 ease-in-out hover:translate-x-[2px] hover:translate-y-[2px] shadow-lg">
                 <div className="bg-blue-50 text-blue-600 p-2 xl:p-2.5 rounded-full shrink-0"><CloudUpload size={18} strokeWidth={2} /></div>
                 <div>
-                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">Submit Request</h3>
-                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">Provide required details and documents</p>
+                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">{t('landing.submitRequest')}</h3>
+                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">{t('landing.provideDetailsDocs')}</p>
                 </div>
               </div>
             </div>
@@ -168,8 +188,8 @@ export function LandingPage() {
               <div onClick={() => navigate('/login')} className="relative bg-white py-2 xl:py-3 px-4 xl:px-5 rounded-2xl border border-[#E5E5EA] flex gap-3 xl:gap-4 items-center w-[210px] xl:w-[260px] cursor-pointer transition-transform duration-150 ease-in-out hover:translate-x-[2px] hover:translate-y-[2px] shadow-lg">
                 <div className="bg-indigo-50 text-indigo-600 p-2 xl:p-2.5 rounded-full shrink-0"><Clock size={18} strokeWidth={2} /></div>
                 <div>
-                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">Track Progress</h3>
-                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">Stay updated in real-time</p>
+                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">{t('landing.trackProgress')}</h3>
+                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">{t('landing.stayUpdatedRealtime')}</p>
                 </div>
               </div>
             </div>
@@ -179,8 +199,8 @@ export function LandingPage() {
               <div onClick={() => navigate('/register')} className="relative bg-white py-2 xl:py-3 px-4 xl:px-5 rounded-2xl border border-[#E5E5EA] flex gap-3 xl:gap-4 items-center w-[210px] xl:w-[260px] cursor-pointer transition-transform duration-150 ease-in-out hover:translate-x-[2px] hover:translate-y-[2px] shadow-lg">
                 <div className="bg-emerald-50 text-emerald-600 p-2 xl:p-2.5 rounded-full shrink-0"><CheckCircle2 size={18} strokeWidth={2} /></div>
                 <div>
-                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">Get It Done</h3>
-                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">Receive your service from Akshaya centre</p>
+                  <h3 className="font-bold text-[12px] xl:text-[13px] text-[#1D1D1F]">{t('landing.getItDone')}</h3>
+                  <p className="text-[10px] xl:text-[11px] text-[#6E6E73] leading-tight mt-0.5">{t('landing.receiveFromCentre')}</p>
                 </div>
               </div>
             </div>
@@ -193,8 +213,8 @@ export function LandingPage() {
       <section id="services" className="max-w-7xl mx-auto px-6 py-12">
         <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4 mb-8">
           <div>
-            <h2 className="text-[28px] font-bold tracking-tight text-[#1D1D1F]">Popular Services</h2>
-            <p className="text-[#6E6E73] mt-1 text-[16px]">Quick access to commonly used Akshaya services.</p>
+            <h2 className="text-[28px] font-bold tracking-tight text-[#1D1D1F]">{t('landing.popularServices')}</h2>
+            <p className="text-[#6E6E73] mt-1 text-[16px]">{t('landing.quickAccessCommon')}</p>
           </div>
           <button
             onClick={() => navigate('/services')}
@@ -232,8 +252,8 @@ export function LandingPage() {
       <section id="how-it-works" className="bg-[#F5F5F7]">
         <div className="max-w-7xl mx-auto px-6 py-16">
           <div className="mb-12">
-            <h2 className="text-[20px] md:text-[24px] font-bold tracking-tight text-[#1D1D1F]">How SAHAYA Works</h2>
-            <p className="text-[#6E6E73] mt-1 text-[13px] md:text-[14px]">A transparent, four-step digital workflow connecting you with your local Akshaya Centre.</p>
+            <h2 className="text-[20px] md:text-[24px] font-bold tracking-tight text-[#1D1D1F]">{t('landing.howItWorksTitle')}</h2>
+            <p className="text-[#6E6E73] mt-1 text-[13px] md:text-[14px]">{t('landing.howItWorksDesc')}</p>
           </div>
 
           <div className="flex flex-col md:flex-row items-center justify-between w-full gap-4 md:gap-2">
@@ -271,8 +291,8 @@ export function LandingPage() {
                 <Landmark size={24} strokeWidth={1.75} className="text-[#1D1D1F]" />
               </div>
               <div>
-                <h4 className="font-bold text-[15px] text-[#1D1D1F]">Certified Centre Network</h4>
-                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">Official operator verification & department coordination</p>
+                <h4 className="font-bold text-[15px] text-[#1D1D1F]">{t('landing.certifiedNetwork')}</h4>
+                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">{t('landing.certifiedNetworkDesc')}</p>
               </div>
             </div>
             
@@ -281,8 +301,8 @@ export function LandingPage() {
                 <ShieldCheck size={24} strokeWidth={1.75} className="text-[#1D1D1F]" />
               </div>
               <div>
-                <h4 className="font-bold text-[15px] text-[#1D1D1F]">Secure & Private</h4>
-                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">Encrypted file storage and strict data confidentiality</p>
+                <h4 className="font-bold text-[15px] text-[#1D1D1F]">{t('about.pillar2Title')}</h4>
+                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">{t('landing.encryptedStorageDesc')}</p>
               </div>
             </div>
             
@@ -291,8 +311,8 @@ export function LandingPage() {
                 <Clock size={24} strokeWidth={1.75} className="text-[#1D1D1F]" />
               </div>
               <div>
-                <h4 className="font-bold text-[15px] text-[#1D1D1F]">Live Status Tracking</h4>
-                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">Transparent audit trail from draft to final approval</p>
+                <h4 className="font-bold text-[15px] text-[#1D1D1F]">{t('landing.liveStatusTracking')}</h4>
+                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">{t('landing.liveStatusDesc')}</p>
               </div>
             </div>
             
@@ -301,8 +321,8 @@ export function LandingPage() {
                 <CheckCircle2 size={24} strokeWidth={1.75} className="text-[#1D1D1F]" />
               </div>
               <div>
-                <h4 className="font-bold text-[15px] text-[#1D1D1F]">Official Delivery</h4>
-                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">Direct download of authentic government certificates</p>
+                <h4 className="font-bold text-[15px] text-[#1D1D1F]">{t('landing.officialDelivery')}</h4>
+                <p className="text-[#6E6E73] text-[12px] mt-0.5 leading-snug">{t('landing.officialDeliveryDesc')}</p>
               </div>
             </div>
           </div>

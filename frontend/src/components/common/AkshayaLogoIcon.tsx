@@ -1,3 +1,4 @@
+import { useLanguage } from '../../contexts/LanguageContext';
 interface AkshayaLogoIconProps {
   className?: string;
   size?: number;
@@ -9,6 +10,7 @@ interface AkshayaLogoIconProps {
  * an 8-petal blooming lotus / radiating technological star with a central core.
  */
 export function AkshayaLogoIcon({ className = 'text-ink-900', size = 24 }: AkshayaLogoIconProps) {
+  const { t } = useLanguage();
   return (
     <svg
       width={size}
@@ -17,7 +19,7 @@ export function AkshayaLogoIcon({ className = 'text-ink-900', size = 24 }: Aksha
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
-      aria-label="Akshaya Kerala Emblem"
+      aria-label={t('brand.emblemAlt')}
       role="img"
     >
       {/* Central Core Disk */}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { Loader2, Shield, Activity } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface AuditLog {
  id: string;
@@ -13,6 +14,7 @@ interface AuditLog {
 }
 
 export function AuditLogs() {
+  const { t } = useLanguage();
  const [logs, setLogs] = useState<AuditLog[]>([]);
  const [isLoading, setIsLoading] = useState(true);
  const [error, setError] = useState('');
@@ -23,7 +25,7 @@ export function AuditLogs() {
  const res = await api.get('/audit/');
  setLogs(res.data);
  } catch {
- setError('Failed to load audit logs.');
+ setError(t('err.loadAuditLogs'));
  } finally {
  setIsLoading(false);
  }
@@ -46,8 +48,8 @@ export function AuditLogs() {
  <Shield className="text-white" size={24} />
  </div>
  <div>
- <h1 className="text-3xl font-bold text-mono-text">Audit Logs</h1>
- <p className="text-mono-muted mt-1">Review system activity and administrative actions</p>
+ <h1 className="text-3xl font-bold text-mono-text">{t('nav.auditLogs')}</h1>
+ <p className="text-mono-muted mt-1">{t('admin.auditLogsSubtitle')}</p>
  </div>
  </div>
 
@@ -62,11 +64,11 @@ export function AuditLogs() {
  <table className="w-full text-left text-sm text-mono-muted">
  <thead className="bg-mono-bg text-mono-text border-b border-mono-muted/20">
  <tr>
- <th className="px-6 py-4 font-semibold">Timestamp</th>
- <th className="px-6 py-4 font-semibold">Action</th>
- <th className="px-6 py-4 font-semibold">Resource</th>
- <th className="px-6 py-4 font-semibold">Actor ID</th>
- <th className="px-6 py-4 font-semibold">Details</th>
+ <th className="px-6 py-4 font-semibold">{t('admin.timestamp')}</th>
+ <th className="px-6 py-4 font-semibold">{t('common.action')}</th>
+ <th className="px-6 py-4 font-semibold">{t('admin.resource')}</th>
+ <th className="px-6 py-4 font-semibold">{t('admin.actorId')}</th>
+ <th className="px-6 py-4 font-semibold">{t('admin.details')}</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-ink-100">
@@ -98,7 +100,7 @@ export function AuditLogs() {
  {log.actor_id.substring(0, 8)}...
  </span>
  ) : (
- <span className="text-mono-muted italic">System</span>
+ <span className="text-mono-muted italic">{t('common.system')}</span>
  )}
  </td>
  <td className="px-6 py-4">
@@ -107,7 +109,7 @@ export function AuditLogs() {
  {JSON.stringify(log.details, null, 2)}
  </pre>
  ) : (
- <span className="text-mono-muted italic">None</span>
+ <span className="text-mono-muted italic">{t('common.none')}</span>
  )}
  </td>
  </tr>

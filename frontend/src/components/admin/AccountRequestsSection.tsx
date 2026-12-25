@@ -1,6 +1,8 @@
+import { translateApiError } from '../../utils/i18n';
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { CheckCircle2, XCircle, Loader2, ShieldCheck, UserCheck, AlertCircle } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface AccountRequest {
   id: string;
@@ -24,6 +26,7 @@ export function AccountRequestsSection({
   title = 'Pending Account Requests',
   onUpdateBadge,
 }: AccountRequestsSectionProps) {
+  const { t, lang } = useLanguage();
   const [requests, setRequests] = useState<AccountRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function AccountRequestsSection({
         onUpdateBadge(res.data.length);
       }
     } catch {
-      setError('Failed to load pending account requests.');
+      setError(t('err.loadAccountRequests'));
     } finally {
       setIsLoading(false);
     }
@@ -65,7 +68,7 @@ export function AccountRequestsSection({
       }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to approve account request.');
+      setError(translateApiError(e, 'err.approveAccountFailed', lang));
     } finally {
       setProcessingId(null);
     }
@@ -87,7 +90,7 @@ export function AccountRequestsSection({
       setRejectReason('');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to reject account request.');
+      setError(translateApiError(e, 'err.rejectAccountFailed', lang));
     } finally {
       setIsSubmittingReject(false);
     }
@@ -131,25 +134,25 @@ export function AccountRequestsSection({
       {isLoading ? (
         <div className="py-12 flex flex-col items-center justify-center text-mono-muted">
           <Loader2 size={24} className="animate-spin mb-2" />
-          <span className="text-xs">Loading requests...</span>
+          <span className="text-xs">{t('admin.loadingRequests')}</span>
         </div>
       ) : requests.length === 0 ? (
         <div className="py-8 text-center border border-dashed border-mono-border rounded-xl">
           <ShieldCheck size={28} className="mx-auto text-mono-muted mb-2 opacity-60" />
-          <p className="text-sm font-semibold text-mono-text">No pending account requests</p>
-          <p className="text-xs text-mono-muted mt-1">All registrations have been processed.</p>
+          <p className="text-sm font-semibold text-mono-text">{t('admin.noPendingAccountRequests')}</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.allRegistrationsProcessed')}</p>
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-mono-border text-mono-muted font-semibold uppercase tracking-wider">
-                <th className="py-3 px-3">Applicant Name</th>
-                <th className="py-3 px-3">Email</th>
-                <th className="py-3 px-3">Requested Role</th>
-                <th className="py-3 px-3">Centre</th>
-                <th className="py-3 px-3">Date</th>
-                <th className="py-3 px-3 text-right">Actions</th>
+                <th className="py-3 px-3">{t('admin.applicantName')}</th>
+                <th className="py-3 px-3">{t('admin.email')}</th>
+                <th className="py-3 px-3">{t('admin.requestedRole')}</th>
+                <th className="py-3 px-3">{t('admin.centre')}</th>
+                <th className="py-3 px-3">{t('admin.date')}</th>
+                <th className="py-3 px-3 text-right">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-mono-border">
@@ -216,7 +219,7 @@ export function AccountRequestsSection({
       {rejectingRequest && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl border border-mono-border shadow-xl max-w-md w-full p-6 text-mono-text">
-            <h3 className="text-lg font-bold mb-1">Reject Account Request</h3>
+            <h3 className="text-lg font-bold mb-1">{t('admin.rejectAccountRequest')}</h3>
             <p className="text-xs text-mono-muted mb-4 leading-relaxed">
               Are you sure you want to reject registration for{' '}
               <strong className="text-mono-text">{rejectingRequest.full_name}</strong> (
@@ -225,12 +228,12 @@ export function AccountRequestsSection({
 
             <div className="mb-4">
               <label className="block text-xs font-semibold mb-1 text-mono-text">
-                Reason for Rejection <span className="text-mono-muted font-normal">(Optional)</span>
+                Reason for Rejection <span className="text-mono-muted font-normal">{t('common.optional')}</span>
               </label>
               <textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="e.g. Centre already at staff capacity or unrecognized applicant"
+                placeholder={t('admin.rejectReasonPlaceholder')}
                 rows={3}
                 className="w-full p-2.5 bg-mono-surface border border-mono-border rounded-xl text-xs text-mono-text focus:outline-none focus:border-mono-text transition-colors resize-none"
               />

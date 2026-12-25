@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Loader2, ArrowLeft, MessageSquare } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Ticket {
  id: string;
@@ -20,6 +21,7 @@ interface TicketMessage {
 }
 
 export function TicketDetail() {
+  const { t } = useLanguage();
  const { id } = useParams<{ id: string }>();
  const navigate = useNavigate();
  const [ticket, setTicket] = useState<Ticket | null>(null);
@@ -39,7 +41,7 @@ export function TicketDetail() {
  setTicket(ticketRes.data);
  setMessages(messagesRes.data);
  } catch {
- setError('Failed to load ticket details.');
+ setError(t('err.loadTicketDetails'));
  } finally {
  setIsLoading(false);
  }
@@ -56,7 +58,7 @@ export function TicketDetail() {
  setMessages([...messages, res.data]);
  setNewMessage('');
  } catch {
- setError('Failed to send message.');
+ setError(t('err.sendMessageFailed'));
  } finally {
  setIsSending(false);
  }
@@ -111,7 +113,7 @@ export function TicketDetail() {
 
  <div className="space-y-4 mb-6">
  {messages.length === 0 ? (
- <p className="text-sm text-mono-muted">No messages yet. Support will reply here.</p>
+ <p className="text-sm text-mono-muted">{t('support.ticketNoMessages')}</p>
  ) : (
  messages.map(msg => (
  <div key={msg.id} className="p-4 rounded-[16px] border border-mono-muted/20 bg-mono-bg">
@@ -127,7 +129,7 @@ export function TicketDetail() {
  <textarea
  value={newMessage}
  onChange={e => setNewMessage(e.target.value)}
- placeholder="Type your message..."
+ placeholder={t('support.typeMessage')}
  required
  rows={3}
  className="w-full rounded-[16px] border border-mono-muted/20 px-4 py-3 text-sm focus:border-blue-600 focus:ring-1 focus:ring-ink-900"

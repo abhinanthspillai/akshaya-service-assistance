@@ -230,6 +230,38 @@ EXPLICIT_REQUEST_ROUTE_ALLOWLIST = {
         "POST",
         "/api/v1/requests/{request_id}/otp/resolve",
     ): "Staff route to resolve/mark relayed OTP as consumed or expired.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/interactions/allot-slot",
+    ): "Centre staff/administrator same-centre endpoint to allot a 1-to-1 visit slot.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/interactions/{interaction_id}/postpone",
+    ): "Citizen owner-only endpoint to postpone a scheduled centre visit slot (blocked after 3rd postponement).",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/interactions/{interaction_id}/manager-decision",
+    ): "Centre Administrator same-centre endpoint to reschedule or cancel after a missed visit.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/documents/attach-from-vault",
+    ): "Citizen owner-only endpoint to copy a private vault document into a service request.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/output/certificate",
+    ): "Assigned staff endpoint to upload completed certificate and generate verification code.",
+    (
+        "GET",
+        "/api/v1/requests/{request_id}/output/certificate",
+    ): "Authorized participant endpoint to download the completed certificate file.",
+    (
+        "POST",
+        "/api/v1/requests/{request_id}/rating",
+    ): "Citizen owner-only endpoint to submit one rating per completed/closed request.",
+    (
+        "GET",
+        "/api/v1/requests/{request_id}/rating",
+    ): "Authorized participant endpoint to view the rating for a request.",
 }
 
 CROSS_CENTRE_COVERED_ROUTES = {

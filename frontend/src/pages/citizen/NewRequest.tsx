@@ -6,6 +6,8 @@ import { AxiosError } from 'axios';
 import clsx from 'clsx';
 import { DocumentUpload, type DocumentUploadStatus } from '../../components/documents/DocumentUpload';
 import { formatFee } from '../../utils/format';
+import { tVisit } from '../../utils/i18n';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceDetail {
   id: string;
@@ -51,6 +53,7 @@ interface RequestDocument {
 type Step = 'requirements' | 'centre' | 'documents' | 'review';
 
 export function NewRequest() {
+  const { t } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -68,14 +71,32 @@ export function NewRequest() {
   const [stagedFiles, setStagedFiles] = useState<Record<string, File>>({});
   const [docStatuses, setDocStatuses] = useState<Record<string, DocumentUploadStatus>>({});
   const [docErrors, setDocErrors] = useState<Record<string, string>>({});
+  const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; full_name: string; relationship: string }>>([]);
+  const [selectedFamilyMemberId, setSelectedFamilyMemberId] = useState<string>('');
+  const [vaultDocs, setVaultDocs] = useState<Array<{ id: string; document_type: string; original_filename: string; family_member_id: string | null }>>([]);
+  const [selectedVaultDocIds, setSelectedVaultDocIds] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
-        const serviceRes = await api.get(`/services/${id}`);
-        setService(serviceRes.data);
+        const [serviceRes, famRes, vaultRes] = await Promise.allSettled([
+          api.get(`/services/${id}`),
+          api.get('/family-members/'),
+          api.get('/vault/documents'),
+        ]);
+        if (serviceRes.status === 'fulfilled') {
+          setService(serviceRes.value.data);
+        } else {
+          setError(t('err.loadServiceDetails'));
+        }
+        if (famRes.status === 'fulfilled') {
+          setFamilyMembers(famRes.value.data || []);
+        }
+        if (vaultRes.status === 'fulfilled') {
+          setVaultDocs(vaultRes.value.data?.items || []);
+        }
       } catch {
-        setError('Failed to load service details.');
+        setError(t('err.loadServiceDetails'));
       } finally {
         setIsLoading(false);
       }
@@ -137,7 +158,10 @@ export function NewRequest() {
       let draftId = requestId;
       
       if (!draftId) {
-        const reqRes = await api.post('/requests/', { service_id: service.id });
+        const reqRes = await api.post('/requests/', {
+          service_id: service.id,
+          family_member_id: selectedFamilyMemberId || null,
+        });
         draftId = reqRes.data.id;
         setRequestId(draftId);
       }
@@ -265,7 +289,7 @@ export function NewRequest() {
       </button>
 
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-mono-text mb-2">New Service Request</h1>
+        <h1 className="text-2xl font-bold text-mono-text mb-2">{t('citizen.newRequestTitle')}</h1>
         <p className="text-mono-muted">{service.name}</p>
       </div>
 
@@ -323,15 +347,33 @@ export function NewRequest() {
                 <FileCheck size={24} />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-mono-text">Review Requirements</h2>
-                <p className="text-sm text-mono-muted">Ensure you have all mandatory documents ready.</p>
+                <h2 className="text-xl font-bold text-mono-text">{t('citizen.reviewRequirements')}</h2>
+                <p className="text-sm text-mono-muted">{t('citizen.ensureMandatoryDocs')}</p>
               </div>
             </div>
 
             <div className="space-y-8">
+              <div className="bg-mono-surface p-4 rounded-xl border border-mono-border">
+                <label className="block text-[11px] font-bold text-mono-muted uppercase tracking-wider mb-2">
+                  {tVisit('family.selectApplicant')}
+                </label>
+                <select
+                  value={selectedFamilyMemberId}
+                  onChange={(e) => setSelectedFamilyMemberId(e.target.value)}
+                  className="w-full rounded-xl border border-mono-border bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">{tVisit('family.selfApplicant')}</option>
+                  {familyMembers.map((fm) => (
+                    <option key={fm.id} value={fm.id}>
+                      {fm.full_name} ({fm.relationship})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {requiredDocs.length > 0 && (
                 <div>
-                  <h3 className="text-[11px] font-bold text-mono-muted mb-4 uppercase tracking-wider">Required Documents</h3>
+                  <h3 className="text-[11px] font-bold text-mono-muted mb-4 uppercase tracking-wider">{t('citizen.requiredDocuments')}</h3>
                   <ul className="space-y-3">
                     {requiredDocs.map(req => (
                       <li key={req.id} className="flex items-start gap-3 bg-mono-surface p-4 rounded-xl border border-mono-border">
@@ -339,7 +381,7 @@ export function NewRequest() {
                         <div>
                           <p className="font-medium text-mono-text text-sm flex items-center gap-2">
                             {req.name}
-                            <span className="text-red-600 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 bg-red-50 rounded">Required</span>
+                            <span className="text-red-600 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 bg-red-50 rounded">{t('citizen.required')}</span>
                           </p>
                           {req.description && (
                             <p className="text-xs text-mono-muted mt-1">{req.description}</p>
@@ -352,7 +394,7 @@ export function NewRequest() {
               )}
 
               {requiredDocs.length === 0 && (
-                <p className="text-mono-muted text-sm">No mandatory documents required for this service.</p>
+                <p className="text-mono-muted text-sm">{t('citizen.noMandatoryDocs')}</p>
               )}
             </div>
 
@@ -377,8 +419,8 @@ export function NewRequest() {
                 <Building2 size={24} />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-mono-text">Select Akshaya Centre</h2>
-                <p className="text-sm text-mono-muted">Choose a centre that supports this service.</p>
+                <h2 className="text-xl font-bold text-mono-text">{t('citizen.selectAkshayaCentre')}</h2>
+                <p className="text-sm text-mono-muted">{t('citizen.chooseSupportingCentre')}</p>
               </div>
             </div>
 
@@ -417,7 +459,7 @@ export function NewRequest() {
                       </span>
                     </div>
                     <p className="text-sm text-mono-muted mt-1">{centre.district} • {centre.code}</p>
-                    <p className="text-xs text-mono-muted mt-0.5">Assigned authorized processing centre for digital applications.</p>
+                    <p className="text-xs text-mono-muted mt-0.5">{t('citizen.assignedCentreHelp')}</p>
                   </div>
                 </label>
               ))}
@@ -451,8 +493,8 @@ export function NewRequest() {
                 <UploadCloud size={24} />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-mono-text">Upload Documents</h2>
-                <p className="text-sm text-mono-muted">Provide the required documents for your application.</p>
+                <h2 className="text-xl font-bold text-mono-text">{t('citizen.uploadDocuments')}</h2>
+                <p className="text-sm text-mono-muted">{t('citizen.provideRequiredDocs')}</p>
               </div>
             </div>
 
@@ -464,46 +506,87 @@ export function NewRequest() {
                 const errorMsg = docErrors[req.id];
 
                 return (
-                  <DocumentUpload
-                    key={req.id}
-                    requestId={requestId!}
-                    requirement={req}
-                    existingDocument={existingDoc}
-                    stagedFile={staged}
-                    uploadStatus={status}
-                    uploadErrorMessage={errorMsg}
-                    disabled={isProcessing}
-                    onSelectFile={(selectedFile) => {
-                      setStagedFiles(prev => ({ ...prev, [req.id]: selectedFile }));
-                      setDocStatuses(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                      setDocErrors(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                    }}
-                    onRemoveStagedFile={() => {
-                      setStagedFiles(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                      setDocStatuses(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                      setDocErrors(prev => {
-                        const updated = { ...prev };
-                        delete updated[req.id];
-                        return updated;
-                      });
-                    }}
-                  />
+                  <div key={req.id} className="space-y-2">
+                    <DocumentUpload
+                      requestId={requestId!}
+                      requirement={req}
+                      existingDocument={existingDoc}
+                      stagedFile={staged}
+                      uploadStatus={status}
+                      uploadErrorMessage={errorMsg}
+                      disabled={isProcessing}
+                      onSelectFile={(selectedFile) => {
+                        setStagedFiles(prev => ({ ...prev, [req.id]: selectedFile }));
+                        setDocStatuses(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                        setDocErrors(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                      }}
+                      onRemoveStagedFile={() => {
+                        setStagedFiles(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                        setDocStatuses(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                        setDocErrors(prev => {
+                          const updated = { ...prev };
+                          delete updated[req.id];
+                          return updated;
+                        });
+                      }}
+                    />
+                    {vaultDocs.length > 0 && requestId && (
+                      <div className="flex flex-col sm:flex-row gap-2 pl-2">
+                        <select
+                          value={selectedVaultDocIds[req.id] || ''}
+                          onChange={(e) => setSelectedVaultDocIds(prev => ({ ...prev, [req.id]: e.target.value }))}
+                          className="rounded-xl border border-mono-border bg-white px-3 py-1.5 text-xs flex-1"
+                        >
+                          <option value="">{t('citizen.chooseFromVault')}</option>
+                          {vaultDocs.map((vd) => (
+                            <option key={vd.id} value={vd.id}>
+                              {vd.document_type} — {vd.original_filename}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!selectedVaultDocIds[req.id] || isProcessing}
+                          onClick={async () => {
+                            const vdId = selectedVaultDocIds[req.id];
+                            if (!vdId || !requestId) return;
+                            setIsProcessing(true);
+                            try {
+                              await api.post(`/requests/${requestId}/documents/attach-from-vault`, {
+                                requirement_id: req.id,
+                                vault_document_id: vdId,
+                              });
+                              const docsRes = await api.get(`/requests/${requestId}/documents`);
+                              setDocuments(docsRes.data || []);
+                            } catch (err: any) {
+                              setDocErrors(prev => ({ ...prev, [req.id]: err?.response?.data?.detail || 'Failed to attach from vault' }));
+                            } finally {
+                              setIsProcessing(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-mono-text text-mono-bg text-xs font-semibold disabled:opacity-50"
+                        >
+                          {tVisit('vault.attachFromVault')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -547,25 +630,25 @@ export function NewRequest() {
                 <Send size={24} />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-mono-text">Review & Submit</h2>
-                <p className="text-sm text-mono-muted">Verify your request details before submitting.</p>
+                <h2 className="text-xl font-bold text-mono-text">{t('citizen.reviewSubmit')}</h2>
+                <p className="text-sm text-mono-muted">{t('citizen.verifyBeforeSubmit')}</p>
               </div>
             </div>
 
             <div className="bg-mono-bg p-6 rounded-[16px] border border-mono-muted/20 space-y-4 mb-8">
               <div>
-                <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-1">Service</div>
+                <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-1">{t('common.service')}</div>
                 <div className="font-medium text-mono-text">{service.name}</div>
               </div>
               
               <div>
-                <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-1">Base Fee</div>
+                <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-1">{t('citizen.baseFee')}</div>
                 <div className="font-medium text-mono-text">{formatFee(service.base_fee)}</div>
               </div>
 
               {selectedCentreId && (
                 <div>
-                  <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-1">Selected Centre</div>
+                  <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-1">{t('citizen.selectedCentre')}</div>
                   <div className="font-medium text-mono-text">
                     {centres.find(c => c.id === selectedCentreId)?.name}
                   </div>
@@ -574,7 +657,7 @@ export function NewRequest() {
 
               {documents.length > 0 && (
                 <div>
-                  <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-2 mt-4">Uploaded Documents</div>
+                  <div className="text-xs font-semibold text-mono-muted uppercase tracking-wider mb-2 mt-4">{t('citizen.uploadedDocs')}</div>
                   <div className="space-y-3 bg-mono-surface p-4 rounded-xl border border-mono-border">
                     {documents.map(doc => {
                       const req = service.document_requirements.find(r => r.id === doc.requirement_id);

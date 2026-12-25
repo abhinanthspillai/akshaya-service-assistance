@@ -1,3 +1,4 @@
+import { translateApiError } from '../../utils/i18n';
 import { useState, useEffect, useMemo } from 'react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface CentreEmployee {
   user_id: string;
@@ -32,6 +34,7 @@ export interface CentreEmployee {
 }
 
 export function CentreEmployees() {
+  const { t, lang } = useLanguage();
   const { user } = useAuth();
   const [employees, setEmployees] = useState<CentreEmployee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,7 +80,7 @@ export function CentreEmployees() {
       const res = await api.get<CentreEmployee[]>('/staff/employees');
       setEmployees(res.data || []);
     } catch {
-      setError('Failed to fetch centre staff directory.');
+      setError(t('err.fetchStaffFailed'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -106,7 +109,7 @@ export function CentreEmployees() {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to update account status.');
+      setError(translateApiError(e, 'err.updateAccountStatusFailed', lang));
     } finally {
       setProcessingUserId(null);
     }
@@ -131,7 +134,7 @@ export function CentreEmployees() {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setError(e.response?.data?.detail || 'Failed to update availability.');
+      setError(translateApiError(e, 'err.updateAvailabilityFailed', lang));
     } finally {
       setProcessingUserId(null);
     }
@@ -180,7 +183,7 @@ export function CentreEmployees() {
       fetchEmployees(true);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setOnboardError(e.response?.data?.detail || 'Failed to onboard operator.');
+      setOnboardError(translateApiError(e, 'err.onboardOperatorFailed', lang));
     } finally {
       setIsOnboarding(false);
     }
@@ -220,7 +223,7 @@ export function CentreEmployees() {
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
-      setEditError(e.response?.data?.detail || 'Failed to update operator capacity.');
+      setEditError(translateApiError(e, 'err.updateCapacityFailed', lang));
     } finally {
       setIsSavingEdit(false);
     }
@@ -269,7 +272,7 @@ export function CentreEmployees() {
             <Users size={24} />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">Centre Personnel & Operators</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-mono-text">{t('admin.centrePersonnel')}</h1>
             <p className="text-mono-muted text-sm mt-0.5">
               Manage operator availability, active caseload capacity, and onboard new operators for this centre
             </p>
@@ -281,10 +284,10 @@ export function CentreEmployees() {
             onClick={() => fetchEmployees(true)}
             disabled={isRefreshing}
             className="p-2.5 rounded-xl border border-mono-border text-mono-text hover:bg-mono-surface transition-colors flex items-center gap-2 text-sm font-medium"
-            title="Refresh Staff List"
+            title={t('admin.refreshStaff')}
           >
             <RefreshCw size={16} className={clsx(isRefreshing && 'animate-spin')} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{t('common.refresh')}</span>
           </button>
           <button
             onClick={() => setIsOnboardModalOpen(true)}
@@ -313,27 +316,27 @@ export function CentreEmployees() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Total Staff</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.totalStaff')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{employees.length}</p>
-          <p className="text-xs text-mono-muted mt-1">Onboarded in this kiosk</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.onboardedKiosk')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Available for Intake</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.availableForIntake')}</p>
           <div className="flex items-center gap-2 mt-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600">{availableCount}</p>
           </div>
-          <p className="text-xs text-mono-muted mt-1">Taking citizen requests</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.takingRequests')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Active Caseload</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.activeCaseload')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{totalCaseload}</p>
-          <p className="text-xs text-mono-muted mt-1">Assigned requests processing</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.assignedProcessing')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-mono-border shadow-sm">
-          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">Total Bandwidth</p>
+          <p className="text-xs font-semibold text-mono-muted uppercase tracking-wider">{t('admin.totalBandwidth')}</p>
           <p className="text-2xl sm:text-3xl font-extrabold text-mono-text mt-1">{totalBandwidth}</p>
-          <p className="text-xs text-mono-muted mt-1">Max concurrent capacity</p>
+          <p className="text-xs text-mono-muted mt-1">{t('admin.maxCapacity')}</p>
         </div>
       </div>
 
@@ -343,7 +346,7 @@ export function CentreEmployees() {
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-mono-muted" />
           <input
             type="text"
-            placeholder="Search by operator name or email..."
+            placeholder={t('admin.searchOperator')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-mono-border bg-mono-surface text-mono-text text-sm focus:outline-none focus:ring-2 focus:ring-mono-text/20 focus:border-mono-text"
@@ -430,12 +433,12 @@ export function CentreEmployees() {
         {isLoading ? (
           <div className="py-20 flex flex-col items-center justify-center text-mono-muted">
             <Loader2 className="animate-spin text-mono-text mb-3" size={36} />
-            <p className="text-sm">Loading centre operators...</p>
+            <p className="text-sm">{t('admin.loadingOperators')}</p>
           </div>
         ) : filteredEmployees.length === 0 ? (
           <div className="py-16 text-center text-mono-muted">
             <Users size={40} className="mx-auto text-mono-muted/40 mb-3" />
-            <p className="text-base font-semibold text-mono-text">No staff found</p>
+            <p className="text-base font-semibold text-mono-text">{t('admin.noStaffFound')}</p>
             <p className="text-xs text-mono-muted mt-1">
               {searchTerm || availabilityFilter !== 'ALL' || statusFilter !== 'ALL'
                 ? 'Try adjusting your search criteria or filter pills.'
@@ -447,11 +450,11 @@ export function CentreEmployees() {
             <table className="w-full text-left text-sm text-mono-text">
               <thead className="bg-mono-surface border-b border-mono-border text-xs uppercase font-bold text-mono-muted tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">Operator Profile</th>
-                  <th className="px-6 py-4 text-center">Account Status</th>
-                  <th className="px-6 py-4 text-center">Kiosk Availability</th>
-                  <th className="px-6 py-4">Workload / Capacity</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-4">{t('admin.operatorProfile')}</th>
+                  <th className="px-6 py-4 text-center">{t('admin.accountStatus')}</th>
+                  <th className="px-6 py-4 text-center">{t('admin.kioskAvailability')}</th>
+                  <th className="px-6 py-4">{t('admin.workloadCapacity')}</th>
+                  <th className="px-6 py-4 text-right">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-mono-border">
@@ -488,7 +491,7 @@ export function CentreEmployees() {
                               : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200',
                             processingUserId === emp.user_id && 'opacity-50 cursor-wait'
                           )}
-                          title="Click to toggle user account status"
+                          title={t('admin.toggleUserStatus')}
                         >
                           {processingUserId === emp.user_id ? (
                             <Loader2 size={12} className="animate-spin" />
@@ -513,7 +516,7 @@ export function CentreEmployees() {
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300',
                             processingUserId === emp.user_id && 'opacity-50 cursor-wait'
                           )}
-                          title="Click to toggle intake readiness"
+                          title={t('admin.toggleIntake')}
                         >
                           <span
                             className={clsx(
@@ -584,7 +587,7 @@ export function CentreEmployees() {
                 <div className="w-8 h-8 rounded-lg bg-mono-text text-mono-bg flex items-center justify-center">
                   <Plus size={18} />
                 </div>
-                <h3 className="text-lg font-bold text-mono-text">Onboard Centre Operator</h3>
+                <h3 className="text-lg font-bold text-mono-text">{t('admin.onboardOperator')}</h3>
               </div>
               <button
                 onClick={() => setIsOnboardModalOpen(false)}
@@ -637,7 +640,7 @@ export function CentreEmployees() {
                 <input
                   type="password"
                   required
-                  placeholder="Minimum 8 characters"
+                  placeholder={t('admin.min8Chars')}
                   value={newStaff.password}
                   onChange={(e) => setNewStaff({ ...newStaff, password: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-mono-border bg-mono-surface text-sm focus:outline-none focus:ring-2 focus:ring-mono-text/20"
@@ -676,7 +679,7 @@ export function CentreEmployees() {
                   <Sliders size={18} />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-mono-text">Adjust Operator Bandwidth</h3>
+                  <h3 className="text-base font-bold text-mono-text">{t('admin.adjustBandwidth')}</h3>
                   <p className="text-xs text-mono-muted">{selectedEmp.full_name}</p>
                 </div>
               </div>

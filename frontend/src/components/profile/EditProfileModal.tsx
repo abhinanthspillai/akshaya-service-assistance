@@ -1,7 +1,9 @@
+import { translateApiError } from '../../utils/i18n';
 import React, { useState, useEffect } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../lib/api';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export type ProfileEditSection = 'all' | 'personal' | 'address' | 'linked';
 
@@ -12,6 +14,7 @@ interface EditProfileModalProps {
 }
 
 export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfileModalProps) {
+  const { t, lang } = useLanguage();
   const { user, refreshUser } = useAuth();
   
   const [formData, setFormData] = useState({
@@ -58,7 +61,7 @@ export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfi
       onClose();
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setError(anyErr.response?.data?.detail || 'Failed to update profile');
+      setError(translateApiError(anyErr, 'err.updateProfileFailed', lang));
     } finally {
       setIsSubmitting(false);
     }
@@ -90,7 +93,7 @@ export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfi
           <button 
             onClick={onClose}
             className="text-mono-muted hover:text-mono-text transition-colors p-2 hover:bg-mono-surface rounded-full"
-            aria-label="Close dialog"
+            aria-label={t('profile.closeDialog')}
           >
             <X size={20} />
           </button>
@@ -114,7 +117,7 @@ export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfi
                 value={formData.full_name}
                 onChange={e => setFormData({ ...formData, full_name: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-xl border border-mono-border bg-mono-bg text-mono-text focus:outline-none focus:ring-2 focus:ring-mono-text/20 transition-all font-medium"
-                placeholder="Enter your full name"
+                placeholder={t('profile.enterFullName')}
               />
             </div>
           )}
@@ -129,7 +132,7 @@ export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfi
                 value={formData.phone}
                 onChange={e => setFormData({ ...formData, phone: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-xl border border-mono-border bg-mono-bg text-mono-text focus:outline-none focus:ring-2 focus:ring-mono-text/20 transition-all font-medium"
-                placeholder="Enter your phone number"
+                placeholder={t('profile.enterPhone')}
               />
             </div>
           )}
@@ -144,7 +147,7 @@ export function EditProfileModal({ isOpen, onClose, section = 'all' }: EditProfi
                 onChange={e => setFormData({ ...formData, address_text: e.target.value })}
                 rows={4}
                 className="w-full px-4 py-2.5 rounded-xl border border-mono-border bg-mono-bg text-mono-text focus:outline-none focus:ring-2 focus:ring-mono-text/20 transition-all font-medium resize-none"
-                placeholder="Enter your full address"
+                placeholder={t('profile.enterAddress')}
               />
             </div>
           )}

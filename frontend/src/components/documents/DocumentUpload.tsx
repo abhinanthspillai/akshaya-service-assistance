@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { api } from '../../lib/api';
 import { Upload, X, File as FileIcon, CheckCircle2, AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Requirement {
   id: string;
@@ -47,6 +48,7 @@ export function DocumentUpload({
   uploadErrorMessage,
   disabled = false,
 }: DocumentUploadProps) {
+  const { t } = useLanguage();
   const [localError, setLocalError] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -163,7 +165,7 @@ export function DocumentUpload({
                   if (fileInputRef.current) fileInputRef.current.value = '';
                 }}
                 className="p-1 text-mono-muted hover:text-red-600 hover:bg-red-50 rounded transition disabled:opacity-50"
-                aria-label="Remove staged file"
+                aria-label={t('doc.removeStaged')}
               >
                 <X size={16} />
               </button>
@@ -205,7 +207,7 @@ export function DocumentUpload({
             </div>
             {existingDocument.employee_remarks && (
               <div className="bg-white/60 p-3 rounded-lg text-sm text-ink-900 border border-black/5 mt-1">
-                <span className="font-semibold text-mono-text">Remarks:</span> {existingDocument.employee_remarks}
+                <span className="font-semibold text-mono-text">{t('doc.remarks')}</span> {existingDocument.employee_remarks}
               </div>
             )}
             
@@ -239,7 +241,7 @@ export function DocumentUpload({
         >
           <div className="flex flex-col items-center text-center">
             <Upload size={18} className="text-mono-muted mb-2" />
-            <p className="text-[13px] font-medium text-mono-text mb-0.5">Drop file here or click to browse</p>
+            <p className="text-[13px] font-medium text-mono-text mb-0.5">{t('doc.dropOrBrowse')}</p>
             <p className="text-[11px] text-mono-muted">Up to {maxMb} MB</p>
           </div>
         </div>

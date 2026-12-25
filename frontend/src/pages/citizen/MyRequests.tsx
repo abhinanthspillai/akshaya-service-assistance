@@ -9,6 +9,7 @@ import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceRequest {
  id: string;
@@ -25,6 +26,7 @@ interface ServiceRequest {
 type Tab = 'All' | 'Needs Action' | 'In Progress' | 'Completed' | 'Drafts' | 'Cancelled';
 
 export function MyRequests() {
+  const { t } = useLanguage();
  const [requests, setRequests] = useState<ServiceRequest[]>([]);
  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
  const [isLoading, setIsLoading] = useState(true);
@@ -54,7 +56,7 @@ export function MyRequests() {
  setCatalogueServices(servicesRes.data.map((s: { name: string }) => s.name));
  }
  } catch {
- setError('Failed to load requests. Please try again later.');
+ setError(t('err.loadRequestsLater'));
  } finally {
  setIsLoading(false);
  }
@@ -195,7 +197,7 @@ export function MyRequests() {
  return (
  <div className="space-y-6 pb-12">
  <PageHeader 
- title="My Requests"
+ title={t('nav.myRequests')}
  subtitle="Track and manage all your service requests in one place."
  >
  <Button onClick={() => navigate('/services')} icon={<Plus size={18} strokeWidth={2.5} />}>
@@ -260,7 +262,7 @@ export function MyRequests() {
  <div className="flex-1 max-w-sm">
  <Input
  type="text"
- placeholder="Search by service name or request ID..."
+ placeholder={t('citizen.searchRequestsPlaceholder')}
  value={searchQuery}
  onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
  icon={<Search size={18} />}
@@ -272,7 +274,7 @@ export function MyRequests() {
               value={serviceFilter}
               onChange={(e) => { setServiceFilter(e.target.value); setCurrentPage(1); }}
             >
-              <option value="All Services">All Services</option>
+              <option value="All Services">{t('citizen.allServices')}</option>
               {availableServices.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
@@ -283,7 +285,7 @@ export function MyRequests() {
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
             >
-              <option value="All Statuses">All Statuses</option>
+              <option value="All Statuses">{t('citizen.allStatuses')}</option>
               {STATUS_OPTIONS.map((st) => (
                 <option key={st.value} value={st.value}>{st.label}</option>
               ))}
@@ -294,10 +296,10 @@ export function MyRequests() {
               value={timeFilter}
               onChange={(e) => { setTimeFilter(e.target.value); setCurrentPage(1); }}
             >
-              <option value="All Time">All Time</option>
-              <option value="Last 7 Days">Last 7 Days</option>
-              <option value="Last 30 Days">Last 30 Days</option>
-              <option value="Last 90 Days">Last 90 Days</option>
+              <option value="All Time">{t('citizen.allTime')}</option>
+              <option value="Last 7 Days">{t('citizen.last7Days')}</option>
+              <option value="Last 30 Days">{t('citizen.last30Days')}</option>
+              <option value="Last 90 Days">{t('citizen.last90Days')}</option>
             </Select>
           </div>
         </div>
@@ -317,12 +319,12 @@ export function MyRequests() {
  <thead>
  <tr className="bg-mono-surface/50 border-b border-mono-border">
  <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">#</th>
- <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">Service</th>
- <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">Request ID</th>
- <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">Submitted On</th>
- <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">Status</th>
- <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">Last Updated</th>
- <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide text-right">Actions</th>
+ <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">{t('common.service')}</th>
+ <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">{t('citizen.requestId')}</th>
+ <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">{t('citizen.submittedOn')}</th>
+ <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">{t('common.status')}</th>
+ <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide">{t('citizen.lastUpdated')}</th>
+ <th className="px-6 py-4 text-[13px] font-semibold text-mono-muted tracking-wide text-right">{t('common.actions')}</th>
  </tr>
  </thead>
               <tbody className="divide-y divide-mono-border/50">

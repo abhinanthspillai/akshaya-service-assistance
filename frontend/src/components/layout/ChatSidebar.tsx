@@ -1,8 +1,10 @@
+import { translateApiError } from '../../utils/i18n';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { MessageSquare, X, ChevronLeft, Send, AlertCircle, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { api } from '../../lib/api';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface ChatMessage {
   id: string;
@@ -34,6 +36,7 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
+  const { t, lang } = useLanguage();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     return sessionStorage.getItem('sahaya_chat_open') === 'true';
@@ -87,7 +90,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
         setActiveConversationId(conv.id);
       } catch (err: unknown) {
         const anyErr = err as { response?: { data?: { detail?: string } } };
-        setErrorMessage(anyErr.response?.data?.detail || 'Chat is not available for this request.');
+        setErrorMessage(translateApiError(anyErr, 'err.chatUnavailable', lang));
       }
     };
 
@@ -145,7 +148,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
       markAsRead(convId);
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setErrorMessage(anyErr.response?.data?.detail || 'Failed to load messages.');
+      setErrorMessage(translateApiError(anyErr, 'err.loadMessagesFailed', lang));
     } finally {
       if (isInitial) setIsLoadingMessages(false);
     }
@@ -227,7 +230,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
       fetchConversations();
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setErrorMessage(anyErr.response?.data?.detail || 'Failed to send message.');
+      setErrorMessage(translateApiError(anyErr, 'err.sendMessageFailed', lang));
     } finally {
       setIsSending(false);
     }
@@ -263,7 +266,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
       {/* Floating launcher icon button (bottom-right) */}
       <button
         onClick={() => setIsOpen(true)}
-        aria-label="Open Chat"
+        aria-label={t('chat.openChat')}
         aria-expanded={isOpen}
         className={clsx(
           'fixed z-40 flex items-center justify-center rounded-full shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-mono-border',
@@ -296,7 +299,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
         ref={panelRef}
         tabIndex={-1}
         role="dialog"
-        aria-label="Service Request Chat"
+        aria-label={t('chat.serviceRequestChat')}
         aria-modal="true"
         className={clsx(
           'fixed inset-y-0 right-0 z-50 flex flex-col bg-mono-bg border-l border-mono-border shadow-2xl transition-transform duration-300 ease-in-out outline-none',
@@ -315,7 +318,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
                   fetchConversations();
                 }}
                 className="p-1.5 rounded-lg text-mono-muted hover:text-mono-text hover:bg-mono-surface transition-colors"
-                aria-label="Back to conversations list"
+                aria-label={t('chat.backToList')}
               >
                 <ChevronLeft size={20} />
               </button>
@@ -334,7 +337,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
                       navigate(targetRoute);
                     }}
                     className="hover:underline text-mono-text font-medium"
-                    title="View Request"
+                    title={t('chat.viewRequest')}
                   >
                     #{activeConversation.request_id.slice(0, 8)}
                   </button>
@@ -345,15 +348,15 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
             </div>
           ) : (
             <div>
-              <h2 className="text-base font-bold text-mono-text">Messages</h2>
-              <p className="text-xs text-mono-muted">Accepted request conversations</p>
+              <h2 className="text-base font-bold text-mono-text">{t('chat.messages')}</h2>
+              <p className="text-xs text-mono-muted">{t('chat.acceptedConversations')}</p>
             </div>
           )}
 
           {/* Minimise / Close button */}
           <button
             onClick={() => setIsOpen(false)}
-            aria-label="Close chat"
+            aria-label={t('chat.closeChat')}
             className="p-2 rounded-lg text-mono-muted hover:text-mono-text hover:bg-mono-surface transition-colors"
           >
             <X size={20} />
@@ -377,7 +380,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
                   <div className="w-12 h-12 rounded-full bg-mono-surface flex items-center justify-center mb-3">
                     <MessageSquare size={24} className="text-mono-muted" />
                   </div>
-                  <p className="text-sm font-medium text-mono-text mb-1">No conversations yet</p>
+                  <p className="text-sm font-medium text-mono-text mb-1">{t('chat.noConversations')}</p>
                   <p className="text-xs text-mono-muted">
                     Chat becomes available once a request is accepted.
                   </p>
@@ -435,7 +438,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center p-6 text-mono-muted">
-                    <p className="text-xs">No messages in this thread yet. Send a message to start.</p>
+                    <p className="text-xs">{t('chat.noMessagesThread')}</p>
                   </div>
                 ) : (
                   Object.entries(messageGroups).map(([dateStr, msgs]) => (
@@ -514,13 +517,13 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
                           }
                         }}
                         onKeyDown={handleKeyDown}
-                        placeholder="Write a message... (Enter to send)"
+                        placeholder={t('chat.writeMessageHint')}
                         className="flex-1 max-h-24 bg-transparent text-xs text-mono-text placeholder-mono-muted focus:outline-none resize-none p-1 leading-relaxed"
                       />
                       <button
                         onClick={handleSendMessage}
                         disabled={!inputMessage.trim() || isSending}
-                        aria-label="Send message"
+                        aria-label={t('chat.sendMessage')}
                         className={clsx(
                           'p-2 rounded-lg bg-mono-text text-mono-bg transition-all shrink-0',
                           'hover:bg-black disabled:opacity-40 disabled:cursor-not-allowed'
@@ -535,7 +538,7 @@ export function ChatSidebar({ currentUserId }: ChatSidebarProps) {
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] text-mono-muted px-1">
-                      <span>Shift + Enter for new line</span>
+                      <span>{t('chat.shiftEnterHint')}</span>
                       <span className={clsx(inputMessage.length > 900 && 'text-red-600 font-bold')}>
                         {inputMessage.length}/1000
                       </span>

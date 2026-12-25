@@ -3,7 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Loader2, ArrowLeft, MapPin, Upload, FileText, CalendarClock, MessageSquare, Trash2, KeyRound, CheckCircle2 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
+import { tVisit, translateApiError } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceRequest {
  id: string;
@@ -15,6 +18,7 @@ interface ServiceRequest {
  submitted_at: string | null;
  created_at: string;
  selected_centre_id: string | null;
+ tracking_code?: string | null;
 }
 
 interface ServiceRequirement {
@@ -52,7 +56,14 @@ interface RequestInteraction {
  reason: string;
  instructions: string | null;
  scheduled_at: string | null;
+ slot_id?: string | null;
+ postpone_count?: number;
  outcome_note: string | null;
+ attending_staff_id?: string | null;
+ attending_staff_name?: string | null;
+ slot_date?: string | null;
+ slot_start_time?: string | null;
+ slot_end_time?: string | null;
 }
 
 interface RequestMessage {
@@ -75,6 +86,7 @@ interface RequestPayment {
 interface CompletedOutput {
  id: string;
  collection_instructions: string | null;
+ verification_code?: string | null;
  created_at: string;
 }
 
@@ -100,6 +112,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function RequestDetail() {
+  const { t, lang } = useLanguage();
  const { id } = useParams<{ id: string }>();
  const [request, setRequest] = useState<ServiceRequest | null>(null);
  const [requirements, setRequirements] = useState<ServiceRequirement[]>([]);
@@ -111,7 +124,10 @@ export function RequestDetail() {
  const [output, setOutput] = useState<CompletedOutput | null>(null);
  const [otpState, setOtpState] = useState<{ id: string; status: string; expires_at: string } | null>(null);
  const [newMessage, setNewMessage] = useState('');
- const [scheduleValues, setScheduleValues] = useState<Record<string, string>>({});
+ const [postponeReasons, setPostponeReasons] = useState<Record<string, string>>({});
+ const [ratingData, setRatingData] = useState<{ rating: number; comment: string | null } | null>(null);
+ const [ratingInput, setRatingInput] = useState(5);
+ const [ratingComment, setRatingComment] = useState('');
  const [preValidation, setPreValidation] = useState<PreValidationResult | null>(null);
  const [centres, setCentres] = useState<Array<{ id: string; name: string; district: string }>>([]);
  const [isLoading, setIsLoading] = useState(true);
@@ -147,7 +163,7 @@ export function RequestDetail() {
      currentReq = res.data;
      setRequest(res.data);
    } catch {
-     setError('Failed to load request details.');
+     setError(t('err.loadRequestDetails'));
      setIsLoading(false);
      return;
    }
@@ -187,6 +203,15 @@ export function RequestDetail() {
      }
      if (paymentsRes.status === 'fulfilled') {
        setPayments(paymentsRes.value.data || []);
+     }
+
+     if (currentReq.status === 'COMPLETED' || currentReq.status === 'CLOSED') {
+       try {
+         const rRes = await api.get(`/requests/${currentReq.id}/rating`);
+         setRatingData(rRes.data || null);
+       } catch {
+         setRatingData(null);
+       }
      }
 
      if (currentReq.status === 'DRAFT' || currentReq.status === 'CORRECTION_REQUIRED') {
@@ -236,7 +261,7 @@ export function RequestDetail() {
  const res = await api.post('/requests/' + request.id + '/select-centre', { centre_id: centreId });
  setRequest(res.data);
  } catch {
- setError('Failed to select centre.');
+ setError(t('err.selectCentreFailed'));
  }
  };
 
@@ -247,7 +272,7 @@ export function RequestDetail() {
  setMessages((current) => [...current, res.data]);
  setNewMessage('');
  } catch {
- setError('Failed to send message.');
+ setError(t('err.sendMessageFailed'));
  }
  };
 
@@ -306,7 +331,7 @@ export function RequestDetail() {
               setRequest(reqRes.data);
             } catch (err: unknown) {
               const anyErr = err as { response?: { data?: { detail?: string } } };
-              setError(anyErr.response?.data?.detail || 'Payment verification failed.');
+              setError(translateApiError(anyErr, 'err.paymentVerifyFailed', lang));
             } finally {
               setIsProcessingPayment(false);
             }
@@ -344,7 +369,7 @@ export function RequestDetail() {
       }
     } catch (err: unknown) {
       const anyErr = err as { response?: { data?: { detail?: string } } };
-      setError(anyErr.response?.data?.detail || 'Failed to initiate payment.');
+      setError(translateApiError(anyErr, 'err.initiatePaymentFailed', lang));
       setIsProcessingPayment(false);
     }
   };
@@ -353,18 +378,20 @@ export function RequestDetail() {
     await handleRazorpayPayment(paymentId);
   };
 
- const handleScheduleInteraction = async (interactionId: string) => {
- if (!request || !scheduleValues[interactionId]) return;
+ const handlePostponeVisitSlot = async (interactionId: string, postponeCount: number) => {
+ if (!request) return;
+ if (postponeCount >= 3) {
+ setError(tVisit('visit.postponeLimitReached'));
+ return;
+ }
  try {
- const res = await api.post('/requests/' + request.id + '/schedule-interaction', {
- interaction_id: interactionId,
- scheduled_at: new Date(scheduleValues[interactionId]).toISOString(),
+ const res = await api.post(`/requests/${request.id}/interactions/${interactionId}/postpone`, {
+ reason: postponeReasons[interactionId] || undefined,
  });
  setInteractions((current) => current.map((item) => item.id === interactionId ? res.data : item));
- const reqRes = await api.get('/requests/' + request.id);
- setRequest(reqRes.data);
- } catch {
- setError('Failed to schedule this interaction.');
+ await fetchData();
+ } catch (err: any) {
+ setError(translateApiError(err, 'err.postponeSlotFailed', lang));
  }
  };
 
@@ -391,7 +418,7 @@ export function RequestDetail() {
  setReviews(reviewsRes.data || []);
  await refreshPreValidation();
  } catch {
- setError('Document upload failed. Check the file type and size for this requirement.');
+ setError(t('err.docUploadFailed'));
  } finally {
  setUploadingRequirementId(null);
  }
@@ -403,13 +430,13 @@ export function RequestDetail() {
  try {
  const validation = await refreshPreValidation();
  if (validation && !validation.is_valid) {
- setError('Required document checks must pass before submission.');
+ setError(t('err.docChecksRequired'));
  return;
  }
  const res = await api.post('/requests/' + request.id + '/submit');
  setRequest(res.data);
  } catch {
- setError('Cannot submit. Ensure a centre is selected.');
+ setError(t('err.submitEnsureCentre'));
  } finally {
  setIsSubmitting(false);
  }
@@ -498,7 +525,7 @@ export function RequestDetail() {
 
  if (!request) return null;
 
- const statusColor = STATUS_COLORS[request.status] || 'bg-mono-bg text-mono-muted';
+ const statusColor = getStatusColorClass(request.status);
  const currentDocumentByRequirement = new Map(
  documents.filter((doc) => doc.is_current).map((doc) => [doc.requirement_id, doc])
  );
@@ -526,9 +553,19 @@ export function RequestDetail() {
  <div className="p-8 border-b border-mono-muted/20 bg-white /50 to-white">
  <div className="flex items-center gap-3 mb-4 justify-between">
  <div className="flex items-center gap-3">
- <span className={('px-3 py-1 rounded-full text-sm font-medium ' + statusColor)}>
+ <span className={('px-3 py-1 rounded-full text-sm font-medium border ' + statusColor)}>
  {formatStatus(request.status)}
  </span>
+ {request.tracking_code && (
+ <a
+ href={`/track/${request.tracking_code}`}
+ target="_blank"
+ rel="noreferrer"
+ className="px-2.5 py-1 rounded-full text-xs font-mono bg-mono-surface border border-mono-border text-mono-text hover:underline"
+ >
+ Track: {request.tracking_code}
+ </a>
+ )}
  </div>
  <div className="flex items-center gap-2">
  {!['DRAFT', 'SUBMITTED', 'WAITING_FOR_CENTRE'].includes(request.status) && (
@@ -590,7 +627,7 @@ export function RequestDetail() {
      <CheckCircle2 size={18} />
    </div>
    <div>
-     <h3 className="font-semibold text-green-900 mb-1">Request Completed</h3>
+     <h3 className="font-semibold text-green-900 mb-1">{t('citizen.requestCompleted')}</h3>
      <p className="text-green-800 text-sm leading-relaxed">
        {output.collection_instructions || "Physical signed document available for collection from the Akshaya Centre during office hours (9 AM - 5 PM). Bring original Aadhaar for verification."}
      </p>
@@ -606,8 +643,8 @@ export function RequestDetail() {
          <KeyRound size={18} />
        </div>
        <div>
-         <p className="text-sm font-bold text-slate-900">OTP Requested for Portal Processing</p>
-         <p className="text-xs text-slate-600">The Akshaya staff member needs the OTP sent to your phone to continue.</p>
+         <p className="text-sm font-bold text-slate-900">{t('citizen.otpRequestedTitle')}</p>
+         <p className="text-xs text-slate-600">{t('citizen.otpRequestedDesc')}</p>
        </div>
      </div>
      <button
@@ -650,7 +687,7 @@ export function RequestDetail() {
  </h2>
 
  {requirements.length === 0 ? (
- <p className="text-mono-muted text-sm">No documents are required for this service.</p>
+ <p className="text-mono-muted text-sm">{t('citizen.noDocsRequired')}</p>
  ) : (
  <div className="grid gap-3">
  {requirements.map((requirement) => {
@@ -712,7 +749,7 @@ export function RequestDetail() {
  {preValidation && (
  <section className="mb-8 rounded-[16px] border border-mono-muted/20 bg-white p-4">
  <div className="flex items-center justify-between gap-3 mb-3">
- <h2 className="text-lg font-semibold text-indigo-950">Document Checks</h2>
+ <h2 className="text-lg font-semibold text-indigo-950">{t('citizen.documentChecks')}</h2>
  <span className={'px-3 py-1 rounded-full text-sm font-medium ' + (preValidation.is_valid ? 'bg-green-50 text-green-700' : 'bg-red-600/10 text-red-600')}>
  {preValidation.is_valid ? 'Ready' : 'Needs attention'}
  </span>
@@ -743,7 +780,7 @@ export function RequestDetail() {
  </h2>
 
  {centres.length === 0 ? (
- <p className="text-mono-muted text-sm">No centres available for this service.</p>
+ <p className="text-mono-muted text-sm">{t('citizen.noCentresAvailable')}</p>
  ) : (
  <div className="grid gap-3">
  {centres.map((centre) => (
@@ -784,24 +821,53 @@ export function RequestDetail() {
  {interaction.instructions && (
  <div className="text-sm text-mono-muted mt-1">{interaction.instructions}</div>
  )}
- <div className="text-sm text-mono-muted mt-2">
+ <div className="text-sm text-mono-muted mt-2 space-y-1">
+ <div>
  Status: {interaction.status}
- {interaction.scheduled_at ? ' · ' + new Date(interaction.scheduled_at).toLocaleString() : ''}
+ {interaction.slot_date && interaction.slot_start_time
+ ? ` · ${interaction.slot_date} (${interaction.slot_start_time.slice(0, 5)}–${(interaction.slot_end_time || '').slice(0, 5)})`
+ : interaction.scheduled_at
+ ? ' · ' + new Date(interaction.scheduled_at).toLocaleString()
+ : ''}
+ </div>
+ {interaction.attending_staff_name && (
+ <div className="text-xs font-medium text-indigo-800">
+ {tVisit('visit.attendingStaffLabel')}: {interaction.attending_staff_name}
+ </div>
+ )}
  </div>
  {(interaction.status === 'REQUESTED' || interaction.status === 'MISSED') && request.status === 'INTERACTION_REQUIRED' && (
- <div className="mt-3 flex flex-col gap-2 md:flex-row">
+ <div className="mt-3 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+ {tVisit('visit.awaitingAllotment')}
+ </div>
+ )}
+ {interaction.status === 'SCHEDULED' && request.status === 'INTERACTION_SCHEDULED' && (
+ <div className="mt-3 pt-3 border-t border-mono-muted/15 space-y-2">
+ <div className="text-xs font-medium text-mono-muted">
+ {tVisit('visit.postponementsUsed')}: {interaction.postpone_count ?? 0} / 3
+ {(interaction.postpone_count ?? 0) >= 3 && (
+ <span className="ml-2 text-rose-600 font-semibold">
+ {tVisit('visit.postponeLimitReached')}
+ </span>
+ )}
+ </div>
+ {(interaction.postpone_count ?? 0) < 3 && (
+ <div className="flex flex-col gap-2 md:flex-row">
  <input
- type="datetime-local"
- value={scheduleValues[interaction.id] || ''}
- onChange={(event) => setScheduleValues((current) => ({ ...current, [interaction.id]: event.target.value }))}
- className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm"
+ type="text"
+ placeholder={tVisit('visit.postponeReasonPlaceholder')}
+ value={postponeReasons[interaction.id] || ''}
+ onChange={(event) => setPostponeReasons((current) => ({ ...current, [interaction.id]: event.target.value }))}
+ className="rounded-[16px] border border-mono-muted/20 px-3 py-2 text-sm flex-1"
  />
  <button
- onClick={() => handleScheduleInteraction(interaction.id)}
- className="rounded-[16px] bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
+ onClick={() => handlePostponeVisitSlot(interaction.id, interaction.postpone_count ?? 0)}
+ className="rounded-[16px] bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700"
  >
- Schedule
+ {tVisit('visit.postponeButton')}
  </button>
+ </div>
+ )}
  </div>
  )}
  </div>
@@ -812,9 +878,9 @@ export function RequestDetail() {
 
  {request.status !== 'DRAFT' && (
  <div className="p-8 border-t border-mono-muted/20">
- <h2 className="text-lg font-semibold text-indigo-950 mb-4">Payments</h2>
+ <h2 className="text-lg font-semibold text-indigo-950 mb-4">{t('citizen.payments')}</h2>
  {payments.length === 0 ? (
- <p className="text-sm text-mono-muted">No payment requested yet.</p>
+ <p className="text-sm text-mono-muted">{t('citizen.noPaymentRequested')}</p>
  ) : (
  <div className="grid gap-3">
  {payments.map((payment) => (
@@ -860,6 +926,56 @@ export function RequestDetail() {
  </div>
  )}
 
+ {(request.status === 'COMPLETED' || request.status === 'CLOSED') && (
+ <div className="p-8 border-t border-mono-muted/20">
+ <h2 className="text-lg font-semibold text-indigo-950 mb-3">{tVisit('rating.title')}</h2>
+ {ratingData ? (
+ <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-sm space-y-1">
+ <div className="font-bold text-emerald-800">Rated: {ratingData.rating} / 5</div>
+ {ratingData.comment && <div className="text-mono-text">{ratingData.comment}</div>}
+ </div>
+ ) : (
+ <form
+ onSubmit={async (e) => {
+ e.preventDefault();
+ try {
+ const res = await api.post(`/requests/${request.id}/rating`, {
+ rating: ratingInput,
+ comment: ratingComment || null,
+ });
+ setRatingData(res.data);
+ } catch (err: any) {
+ setError(translateApiError(err, 'err.submitRatingFailed', lang));
+ }
+ }}
+ className="space-y-3 max-w-md"
+ >
+ <div className="flex items-center gap-2">
+ <label className="text-xs font-medium text-mono-muted">{t('citizen.ratingLabel')}</label>
+ <select
+ value={ratingInput}
+ onChange={(e) => setRatingInput(Number(e.target.value))}
+ className="rounded-xl border border-mono-border px-3 py-1.5 text-sm bg-white"
+ >
+ {[5, 4, 3, 2, 1].map((n) => (
+ <option key={n} value={n}>{n} Stars</option>
+ ))}
+ </select>
+ </div>
+ <textarea
+ placeholder={t('citizen.optionalFeedback')}
+ value={ratingComment}
+ onChange={(e) => setRatingComment(e.target.value)}
+ className="w-full rounded-xl border border-mono-border px-3 py-2 text-sm"
+ />
+ <button type="submit" className="px-4 py-2 rounded-xl bg-mono-text text-mono-bg text-xs font-bold">
+ {tVisit('rating.submit')}
+ </button>
+ </form>
+ )}
+ </div>
+ )}
+
  {request.status !== 'DRAFT' && (
  <div className="p-8 border-t border-mono-muted/20">
  <h2 className="text-lg font-semibold text-indigo-950 mb-4 flex items-center gap-2">
@@ -876,7 +992,7 @@ export function RequestDetail() {
    <>
      <div className="space-y-3 mb-4">
      {messages.length === 0 ? (
-     <p className="text-sm text-mono-muted">No messages yet.</p>
+     <p className="text-sm text-mono-muted">{t('citizen.noMessagesYet')}</p>
      ) : (
      messages.map((message) => (
      <div key={message.id} className="rounded-[16px] border border-mono-muted/20 bg-mono-bg p-3">
@@ -891,7 +1007,7 @@ export function RequestDetail() {
      value={newMessage}
      onChange={(event) => setNewMessage(event.target.value)}
      className="w-full bg-mono-bg border border-mono-border rounded-[12px] px-4 py-3 text-mono-text focus:outline-none focus:ring-2 focus:ring-ink-900"
-     placeholder="Write a request message"
+     placeholder={t('citizen.writeRequestMessage')}
      />
      <button
      onClick={handleSendMessage}

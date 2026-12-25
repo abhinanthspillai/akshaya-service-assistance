@@ -22,6 +22,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { tVisit, translateApiError } from '../../utils/i18n';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface ServiceRequest {
   id: string;
@@ -150,6 +152,7 @@ interface CitizenDetails {
 }
 
 export function RequestWorkspace() {
+  const { t, lang } = useLanguage();
 
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -189,7 +192,10 @@ export function RequestWorkspace() {
   const [interactionReason, setInteractionReason] = useState<string>('');
   const [interactionInstructions, setInteractionInstructions] = useState<string>('');
   const [targetInteractionId, setTargetInteractionId] = useState<string>('');
-  const [scheduledAtTime, setScheduledAtTime] = useState<string>('');
+  const [slotDate, setSlotDate] = useState<string>('');
+  const [slotStartTime, setSlotStartTime] = useState<string>('10:00');
+  const [attendingStaffId, setAttendingStaffId] = useState<string>('');
+  const [centreStaff, setCentreStaff] = useState<Array<{ user_id: string; full_name: string }>>([]);
   const [unableReason, setUnableReason] = useState<string>('');
   const [collectionInstructions, setCollectionInstructions] = useState<string>(
     'Physical signed document available for collection from the Akshaya Centre during office hours (9 AM - 5 PM). Bring original Aadhaar for verification.'
@@ -239,6 +245,16 @@ export function RequestWorkspace() {
         if (paymentsRes.status === 'fulfilled') {
           setPayments(paymentsRes.value.data || []);
         }
+        try {
+          const staffRes = await api.get('/staff/employees');
+          const staffList = (staffRes.data || []).filter((s: { is_active?: boolean }) => s.is_active !== false);
+          setCentreStaff(staffList);
+          if (!attendingStaffId && staffList.length > 0) {
+            setAttendingStaffId(staffList[0].user_id);
+          }
+        } catch {
+          setCentreStaff([]);
+        }
 
         if (reqRes.data.status === 'COMPLETED') {
           try {
@@ -265,7 +281,7 @@ export function RequestWorkspace() {
       setError('');
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to load request workspace.');
+      setError(translateApiError(err, 'err.loadWorkspaceFailed', lang));
     } finally {
       setIsLoading(false);
     }
@@ -351,7 +367,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to accept and start review.');
+      setError(translateApiError(err, 'err.acceptReviewFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -366,7 +382,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to approve all documents.');
+      setError(translateApiError(err, 'err.approveAllDocsFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -381,7 +397,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to mark ready and start processing.');
+      setError(translateApiError(err, 'err.markReadyFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -397,7 +413,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to request OTP.');
+      setError(translateApiError(err, 'err.requestOtpFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -436,7 +452,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to approve document.');
+      setError(translateApiError(err, 'err.approveDocFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -457,7 +473,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to submit correction review.');
+      setError(translateApiError(err, 'err.correctionReviewFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -480,7 +496,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to require interaction.');
+      setError(translateApiError(err, 'err.requireInteractionFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -488,21 +504,22 @@ export function RequestWorkspace() {
 
   const submitScheduleInteractionModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!request || !targetInteractionId || !scheduledAtTime) return;
+    if (!request || !targetInteractionId || !slotDate || !slotStartTime || !attendingStaffId) return;
     setIsActionLoading(true);
     try {
-      const scheduledUtc = new Date(scheduledAtTime).toISOString();
-      await api.post(`/requests/${request.id}/schedule-interaction`, {
+      await api.post(`/requests/${request.id}/interactions/allot-slot`, {
         interaction_id: targetInteractionId,
-        scheduled_at: scheduledUtc,
+        slot_date: slotDate,
+        start_time: `${slotStartTime}:00`,
+        attending_staff_id: attendingStaffId,
       });
       setActiveModal(null);
-      setScheduledAtTime('');
-      triggerNotification('Interaction appointment confirmed.');
+      setSlotDate('');
+      triggerNotification('Visit slot allotted and citizen notified.');
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to schedule interaction.');
+      setError(translateApiError(err, 'err.allotSlotFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -520,7 +537,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to record interaction outcome.');
+      setError(translateApiError(err, 'err.recordOutcomeFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -535,7 +552,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to request payment.');
+      setError(translateApiError(err, 'err.requestPaymentFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -557,7 +574,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      const msg = err.response?.data?.detail || 'Failed to complete request.';
+      const msg = translateApiError(err, 'err.completeRequestFailed', lang);
       setError(msg);
     } finally {
       setIsActionLoading(false);
@@ -578,7 +595,7 @@ export function RequestWorkspace() {
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to mark unable to proceed.');
+      setError(translateApiError(err, 'err.unableProceedFailed', lang));
     } finally {
       setIsActionLoading(false);
     }
@@ -592,7 +609,7 @@ export function RequestWorkspace() {
       setMessages((current) => [...current, res.data]);
       setNewMessage('');
     } catch {
-      setError('Failed to send message.');
+      setError(t('err.sendMessageFailed'));
     }
   };
 
@@ -600,7 +617,7 @@ export function RequestWorkspace() {
     return (
       <div className="flex flex-col justify-center items-center h-80 gap-3">
         <Loader2 className="animate-spin text-slate-800" size={36} />
-        <span className="text-sm font-medium text-slate-500">Loading Workspace...</span>
+        <span className="text-sm font-medium text-slate-500">{t('workspace.loading')}</span>
       </div>
     );
   }
@@ -609,7 +626,7 @@ export function RequestWorkspace() {
     return (
       <div className="p-8 bg-rose-50 border border-rose-200 rounded-3xl text-center max-w-lg mx-auto">
         <AlertCircle size={36} className="text-rose-600 mx-auto mb-3" />
-        <h2 className="text-lg font-bold text-rose-900 mb-1">Request Not Found</h2>
+        <h2 className="text-lg font-bold text-rose-900 mb-1">{t('workspace.notFound')}</h2>
         <p className="text-sm text-rose-700 mb-4">{error || 'This service request does not exist or you lack authorization.'}</p>
         <button
           onClick={() => navigate('/queue')}
@@ -798,7 +815,7 @@ export function RequestWorkspace() {
                   );
                 }}
                 className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5"
-                title="Open Chat with Citizen"
+                title={t('workspace.openChat')}
               >
                 <MessageSquare size={14} className="text-slate-600" />
                 Message Citizen
@@ -816,7 +833,7 @@ export function RequestWorkspace() {
                   <KeyRound size={18} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Government Portal OTP Relay</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{t('workspace.otpRelay')}</h3>
                   <p className="text-xs text-slate-500">
                     Direct OTP relay from citizen to staff for portal submission
                   </p>
@@ -857,8 +874,8 @@ export function RequestWorkspace() {
               <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3">
                 <AlertCircle className="text-rose-600 shrink-0 mt-0.5" size={18} />
                 <div className="text-xs text-rose-800">
-                  <p className="font-bold">Maximum OTP verification attempts reached (3 failed attempts).</p>
-                  <p className="mt-0.5">Further OTP requests are blocked for this application. Please contact your Centre Manager to proceed or review the application with the citizen.</p>
+                  <p className="font-bold">{t('workspace.otpMaxAttempts')}</p>
+                  <p className="mt-0.5">{t('workspace.otpBlockedHelp')}</p>
                 </div>
               </div>
             )}
@@ -903,7 +920,7 @@ export function RequestWorkspace() {
                             }
                           }}
                           className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
-                          title="Copy to clipboard"
+                          title={t('workspace.copyClipboard')}
                         >
                           {isCopied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
                           {isCopied ? 'Copied' : 'Copy'}
@@ -951,9 +968,9 @@ export function RequestWorkspace() {
             {(otpState.status === 'USED' || otpState.status === 'FAILED' || otpState.status === 'EXPIRED') && !otpState.is_blocked && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-600 gap-2">
                 <div>
-                  {otpState.status === 'USED' && <span>Last OTP was successfully used. You can request another if needed by the portal.</span>}
+                  {otpState.status === 'USED' && <span>{t('workspace.otpUsedSuccess')}</span>}
                   {otpState.status === 'FAILED' && <span>Last OTP did not work ({otpState.failed_attempts_count}/3 attempts recorded). You can request another.</span>}
-                  {otpState.status === 'EXPIRED' && <span>Last OTP expired without resolution. You can request a new OTP.</span>}
+                  {otpState.status === 'EXPIRED' && <span>{t('workspace.otpExpiredHelp')}</span>}
                 </div>
                 <button
                   onClick={handleRequestOtp}
@@ -976,7 +993,7 @@ export function RequestWorkspace() {
               <ShieldCheck size={24} />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-slate-800">Applicant Documents Archived</h3>
+              <h3 className="text-sm font-bold text-slate-800">{t('workspace.docsArchived')}</h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
                 In compliance with citizen data privacy standards, applicant uploaded documents are no longer accessible to centre staff once the request has been completed.
               </p>
@@ -1048,7 +1065,7 @@ export function RequestWorkspace() {
 
                         {review?.reason && (
                           <div className="text-xs text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-100 mt-1">
-                            <strong>Note:</strong> {review.reason}
+                            <strong>{t('workspace.note')}</strong> {review.reason}
                           </div>
                         )}
                       </div>
@@ -1064,7 +1081,7 @@ export function RequestWorkspace() {
                                 type: documentUrls[doc.id].type,
                               });
                             }}
-                            title="Click to enlarge preview"
+                            title={t('workspace.enlargePreview')}
                             onContextMenu={(e) => e.preventDefault()}
                           >
                             <div className="absolute inset-0 bg-slate-950/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none z-10">
@@ -1138,7 +1155,7 @@ export function RequestWorkspace() {
                 {/* Secondary Sections */}
         <details className="group [&_summary::-webkit-details-marker]:hidden border-t border-slate-100 pt-6 mt-6">
           <summary className="flex items-center justify-between cursor-pointer list-none py-2 font-bold text-slate-800 text-sm">
-            <span>More actions (Interactions, Payments, Messages, History)</span>
+            <span>{t('workspace.moreActions')}</span>
             <span className="transition group-open:rotate-180">
               <ChevronDown size={20} />
             </span>
@@ -1240,7 +1257,7 @@ export function RequestWorkspace() {
                   </div>
                   {interaction.instructions && (
                     <p className="text-xs text-slate-600 mb-1">
-                      <strong>Instructions:</strong> {interaction.instructions}
+                      <strong>{t('workspace.instructions')}</strong> {interaction.instructions}
                     </p>
                   )}
                   {interaction.scheduled_at && (
@@ -1312,7 +1329,7 @@ export function RequestWorkspace() {
 
           <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
             {messages.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">No messages exchanged yet.</p>
+              <p className="text-xs text-slate-400 py-3">{t('workspace.noMessages')}</p>
             ) : (
               messages.map((m) => (
                 <div key={m.id} className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs space-y-1">
@@ -1328,7 +1345,7 @@ export function RequestWorkspace() {
               type="text"
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Send guidance or clarification to citizen..."
+              placeholder={t('workspace.sendGuidancePlaceholder')}
               className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-slate-400 transition-all"
             />
             <button
@@ -1382,7 +1399,7 @@ export function RequestWorkspace() {
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Request Document Correction</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('workspace.requestDocCorrection')}</h3>
               <button onClick={() => setActiveModal(null)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400">
                 <X size={18} />
               </button>
@@ -1392,7 +1409,7 @@ export function RequestWorkspace() {
             </p>
             <form onSubmit={submitCorrectionModal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Quick Templates</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.quickTemplates')}</label>
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     'Document image is blurry / illegible.',
@@ -1413,13 +1430,13 @@ export function RequestWorkspace() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Specific Correction Reason</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.specificCorrectionReason')}</label>
                 <textarea
                   required
                   rows={3}
                   value={correctionReason}
                   onChange={(e) => setCorrectionReason(e.target.value)}
-                  placeholder="Detail the issue so the applicant can submit a valid version..."
+                  placeholder={t('workspace.correctionDetailPlaceholder')}
                   className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-slate-400"
                 />
               </div>
@@ -1450,14 +1467,14 @@ export function RequestWorkspace() {
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-slate-100">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Require Citizen Centre Visit</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('workspace.requireVisit')}</h3>
               <button onClick={() => setActiveModal(null)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400">
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={submitRequireInteractionModal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Interaction Type</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.interactionType')}</label>
                 <select
                   value={targetRequirementId}
                   onChange={(e) => setTargetRequirementId(e.target.value)}
@@ -1472,7 +1489,7 @@ export function RequestWorkspace() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Reason for Visit</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.reasonForVisit')}</label>
                 <input
                   type="text"
                   required
@@ -1484,12 +1501,12 @@ export function RequestWorkspace() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Citizen Instructions (Optional)</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.citizenInstructionsOpt')}</label>
                 <textarea
                   rows={2}
                   value={interactionInstructions}
                   onChange={(e) => setInteractionInstructions(e.target.value)}
-                  placeholder="Bring original documents and appointment confirmation..."
+                  placeholder={t('workspace.visitInstructionsPlaceholder')}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
                 />
               </div>
@@ -1515,26 +1532,51 @@ export function RequestWorkspace() {
         </div>
       )}
 
-      {/* MODAL 3: Schedule Interaction */}
+      {/* MODAL 3: Allot Visit Slot */}
       {activeModal === 'schedule_interaction' && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 border border-slate-100">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Schedule Centre Visit</h3>
+              <h3 className="text-base font-bold text-slate-900">{tVisit('visit.allotTitle')}</h3>
               <button onClick={() => setActiveModal(null)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400">
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={submitScheduleInteractionModal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Date &amp; Time (Local)</label>
+                <label className="text-xs font-semibold text-slate-700">{tVisit('visit.date')}</label>
                 <input
-                  type="datetime-local"
+                  type="date"
                   required
-                  value={scheduledAtTime}
-                  onChange={(e) => setScheduledAtTime(e.target.value)}
+                  value={slotDate}
+                  onChange={(e) => setSlotDate(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">{tVisit('visit.startTime')}</label>
+                <input
+                  type="time"
+                  required
+                  value={slotStartTime}
+                  onChange={(e) => setSlotStartTime(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">{tVisit('visit.attendingStaff')}</label>
+                <select
+                  required
+                  value={attendingStaffId}
+                  onChange={(e) => setAttendingStaffId(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
+                >
+                  {centreStaff.map((staff) => (
+                    <option key={staff.user_id} value={staff.user_id}>
+                      {staff.full_name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -1547,10 +1589,10 @@ export function RequestWorkspace() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isActionLoading || !scheduledAtTime}
+                  disabled={isActionLoading || !slotDate || !slotStartTime || !attendingStaffId}
                   className="px-4.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold disabled:opacity-50"
                 >
-                  Confirm Appointment
+                  {tVisit('visit.allotButton')}
                 </button>
               </div>
             </form>
@@ -1576,13 +1618,13 @@ export function RequestWorkspace() {
             </p>
             <form onSubmit={submitUnableToProceedModal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Official Reason</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.officialReason')}</label>
                 <textarea
                   required
                   rows={3}
                   value={unableReason}
                   onChange={(e) => setUnableReason(e.target.value)}
-                  placeholder="Applicant details mismatch with government database records..."
+                  placeholder={t('workspace.unableReasonPlaceholder')}
                   className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-slate-400"
                 />
               </div>
@@ -1627,7 +1669,7 @@ export function RequestWorkspace() {
 
             <form onSubmit={submitCompleteModal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Collection Instructions</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.collectionInstructions')}</label>
                 <textarea
                   required
                   rows={3}
@@ -1638,12 +1680,12 @@ export function RequestWorkspace() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Completion Note (Optional)</label>
+                <label className="text-xs font-semibold text-slate-700">{t('workspace.completionNoteOpt')}</label>
                 <textarea
                   rows={2}
                   value={completionNote}
                   onChange={(e) => setCompletionNote(e.target.value)}
-                  placeholder="Additional remarks or internal notes..."
+                  placeholder={t('workspace.remarksPlaceholder')}
                   className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-slate-400"
                 />
               </div>
@@ -1690,7 +1732,7 @@ export function RequestWorkspace() {
               <button
                 onClick={() => setPreviewModalDoc(null)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors"
-                title="Close preview"
+                title={t('workspace.closePreview')}
               >
                 <X size={20} />
               </button>

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { LanguageProvider } from './contexts/LanguageContext';
 import { AuthContainer } from './pages/auth/AuthContainer';
 import { ForgotPassword } from './pages/auth/ForgotPassword';
 import { AppLayout } from './components/layout/AppLayout';
@@ -13,6 +14,11 @@ import { Notifications } from './pages/citizen/Notifications';
 import { Support } from './pages/citizen/Support';
 import { TicketDetail } from './pages/citizen/TicketDetail';
 import { Profile } from './pages/citizen/Profile';
+import { FamilyVault } from './pages/citizen/FamilyVault';
+import { SchemeDirectory } from './pages/citizen/SchemeDirectory';
+import { SchemesAdmin } from './pages/admin/SchemesAdmin';
+import { PublicTrackPage } from './pages/public/PublicTrackPage';
+import { PublicVerifyPage } from './pages/public/PublicVerifyPage';
 import { EmployeeDashboard } from './pages/employee/EmployeeDashboard';
 import { EmployeeRequests } from './pages/employee/EmployeeRequests';
 import { RequestWorkspace } from './pages/employee/RequestWorkspace';
@@ -117,6 +123,7 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
  return (
+ <LanguageProvider>
  <AuthProvider>
  <BrowserRouter>
  <Routes>
@@ -126,6 +133,10 @@ export default function App() {
 
  <Route path="/" element={<RootRedirect />} />
  <Route path="/about" element={<AboutPage />} />
+ <Route path="/track" element={<PublicTrackPage />} />
+ <Route path="/track/:code" element={<PublicTrackPage />} />
+ <Route path="/verify" element={<PublicVerifyPage />} />
+ <Route path="/verify/:code" element={<PublicVerifyPage />} />
  
  {/* Citizen Routes */}
  <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['citizen']}><Dashboard /></ProtectedRoute>} />
@@ -134,6 +145,8 @@ export default function App() {
  <Route path="/services/:id/request" element={<ProtectedRoute allowedRoles={['citizen']}><NewRequest /></ProtectedRoute>} />
  <Route path="/requests" element={<ProtectedRoute allowedRoles={['citizen']}><MyRequests /></ProtectedRoute>} />
  <Route path="/requests/:id" element={<ProtectedRoute allowedRoles={['citizen']}><RequestDetail /></ProtectedRoute>} />
+ <Route path="/vault" element={<ProtectedRoute allowedRoles={['citizen']}><FamilyVault /></ProtectedRoute>} />
+ <Route path="/schemes" element={<ProtectedRoute allowedRoles={['citizen']}><SchemeDirectory /></ProtectedRoute>} />
  <Route path="/notifications" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><Notifications /></ProtectedRoute>} />
  <Route path="/support" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><Support /></ProtectedRoute>} />
  <Route path="/support/:id" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><TicketDetail /></ProtectedRoute>} />
@@ -154,10 +167,12 @@ export default function App() {
  <Route path="/sysadmin/dashboard" element={<ProtectedRoute allowedRoles={['system_administrator']}><SysAdminDashboard /></ProtectedRoute>} />
  <Route path="/sysadmin/centres" element={<ProtectedRoute allowedRoles={['system_administrator']}><CentresManagement /></ProtectedRoute>} />
  <Route path="/sysadmin/services" element={<ProtectedRoute allowedRoles={['system_administrator']}><ServiceManagement /></ProtectedRoute>} />
+ <Route path="/sysadmin/schemes" element={<ProtectedRoute allowedRoles={['system_administrator']}><SchemesAdmin /></ProtectedRoute>} />
  <Route path="/sysadmin/support" element={<ProtectedRoute allowedRoles={['system_administrator', 'centre_administrator']}><SupportAdmin /></ProtectedRoute>} />
  <Route path="/sysadmin/audit" element={<ProtectedRoute allowedRoles={['system_administrator', 'centre_administrator']}><AuditLogs /></ProtectedRoute>} />
  </Routes>
  </BrowserRouter>
  </AuthProvider>
+ </LanguageProvider>
  );
 }

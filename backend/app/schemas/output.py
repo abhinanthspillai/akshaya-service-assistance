@@ -24,3 +24,4 @@ class CompletedOutputResponse(BaseModel):
     amount: float | None
     note: str | None
     created_at: datetime
+    verification_code: str | None = None

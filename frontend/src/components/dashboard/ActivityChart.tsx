@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import clsx from 'clsx';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface ActivityChartProps {
  requests: { updated_at: string }[];
@@ -8,6 +9,7 @@ export interface ActivityChartProps {
 type TabType = 'Daily' | 'Weekly' | 'Monthly';
 
 export function ActivityChart({ requests }: ActivityChartProps) {
+  const { t } = useLanguage();
  const [activeTab, setActiveTab] = useState<TabType>('Daily');
 
  const chartData = useMemo(() => {
@@ -60,7 +62,7 @@ export function ActivityChart({ requests }: ActivityChartProps) {
  return (
  <div className="flex flex-col h-full w-full min-h-[200px]">
  <div className="flex items-center justify-between mb-6">
- <h3 className="font-semibold text-mono-text">Request Activity</h3>
+ <h3 className="font-semibold text-mono-text">{t('chart.requestActivity')}</h3>
  <div className="flex bg-mono-bg p-1 rounded-[16px]">
  {(['Daily', 'Weekly', 'Monthly'] as TabType[]).map(tab => (
  <button

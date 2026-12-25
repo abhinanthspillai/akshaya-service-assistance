@@ -1,5 +1,7 @@
+import json
+import secrets
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
 from pathlib import Path, PurePath
 from typing import Annotated, Any, cast
@@ -8,26 +10,30 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
     CurrentUser,
+    CurrentUserCentreAdmin,
     CurrentUserCitizen,
     CurrentUserEmployee,
     SessionDep,
 )
+from app.core.audit import log_audit
 from app.core.config import get_settings
 from app.models.assignment import RequestAssignment, RequestHistory
 from app.models.centre import AkshayaCentre
 from app.models.document import DOCUMENT_REVIEW_DECISIONS, RequestDocument, RequestDocumentReview
+from app.models.engagement import RequestRating
 from app.models.enums import RequestAction
-from app.models.interaction import RequestInteraction
+from app.models.interaction import CentreSlotSettings, CentreVisitSlot, RequestInteraction
 from app.models.message import Conversation, RequestMessage
 from app.models.notification import Notification
 from app.models.otp import OtpRequest
 from app.models.output import CompletedOutput
 from app.models.payment import RequestPayment
-from app.models.profile import EmployeeProfile
+from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 from app.models.request import ServiceRequest
 from app.models.service import (
     CentreSupportedService,
@@ -36,6 +42,10 @@ from app.models.service import (
     ServiceInteractionRequirement,
 )
 from app.models.user import User
+from app.models.vault import FamilyMember, VaultDocument
+from app.models.verification import CertificateVerification
+from app.schemas.engagement import RequestRatingCreate, RequestRatingResponse
+from app.schemas.vault import AttachFromVaultRequest
 from app.schemas.document import (
     RequestDocumentResponse,
     RequestDocumentReviewCreate,
@@ -43,7 +53,10 @@ from app.schemas.document import (
 )
 from app.schemas.history import RequestHistoryResponse
 from app.schemas.interaction import (
+    AllotVisitSlotRequest,
     InteractionOutcomeRequest,
+    ManagerInteractionDecisionRequest,
+    PostponeVisitSlotRequest,
     RequestInteractionResponse,
     RequireInteractionRequest,
     ScheduleInteractionRequest,
@@ -100,15 +113,15 @@ ALLOWED_TRANSITIONS = {
         ("CANCELLED", ["citizen"]),
     ],
     "INTERACTION_REQUIRED": [
-        ("INTERACTION_SCHEDULED", ["citizen", "centre_employee"]),
+        ("INTERACTION_SCHEDULED", ["citizen", "centre_employee", "centre_administrator"]),
         ("UNABLE_TO_PROCEED", ["centre_employee", "centre_administrator", "system_administrator"]),
-        ("CANCELLED", ["citizen"]),
+        ("CANCELLED", ["citizen", "centre_administrator"]),
     ],
     "INTERACTION_SCHEDULED": [
         ("UNDER_REVIEW", ["centre_employee", "system"]),
         ("INTERACTION_REQUIRED", ["centre_employee", "system"]),
         ("UNABLE_TO_PROCEED", ["centre_employee", "centre_administrator", "system_administrator"]),
-        ("CANCELLED", ["citizen"]),
+        ("CANCELLED", ["citizen", "centre_administrator"]),
     ],
     "READY_FOR_PROCESSING": [
         ("PROCESSING", ["centre_employee"]),
@@ -220,6 +233,30 @@ def create_request(
     if not service or not service.is_active:
         raise HTTPException(status_code=404, detail="Service not found or inactive")
 
+    applicant_snapshot: dict[str, Any] | None = None
+    if request_in.family_member_id is not None:
+        member = session.get(FamilyMember, request_in.family_member_id)
+        if not member:
+            raise HTTPException(status_code=404, detail="Family member not found")
+        if member.user_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Not authorized")
+        applicant_snapshot = {
+            "family_member_id": str(member.id),
+            "full_name": member.full_name,
+            "relationship": member.relationship,
+            "date_of_birth": str(member.date_of_birth) if member.date_of_birth else None,
+            "gender": member.gender,
+            "id_number_masked": member.id_number_masked,
+        }
+    else:
+        cit_profile = session.get(CitizenProfile, current_user.id)
+        if cit_profile:
+            applicant_snapshot = {
+                "full_name": cit_profile.full_name,
+                "relationship": "SELF",
+                "phone": cit_profile.phone,
+            }
+
     service_request = ServiceRequest(
         citizen_id=current_user.id,
         service_id=service.id,
@@ -227,6 +264,8 @@ def create_request(
         service_type_snapshot=service.service_type,
         service_name_snapshot=service.name,
         fee_snapshot=service.base_fee,
+        applicant_snapshot=applicant_snapshot,
+        tracking_code=f"SHY-{secrets.token_hex(6).upper()}",
     )
     session.add(service_request)
     session.commit()
@@ -252,7 +291,7 @@ def list_requests(
         stmt = stmt.where(ServiceRequest.citizen_id == current_user.id)
         stmt = stmt.where(ServiceRequest.is_archived_by_citizen.is_(False))
     elif current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         employee = session.get(EmployeeProfile, current_user.id)
         if not employee:
@@ -349,7 +388,7 @@ def get_dashboard_stats(
 
     from sqlalchemy import func
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -437,7 +476,7 @@ def get_dashboard_needs_attention(
     current_user: CurrentUserEmployee,
 ) -> Any:
     from app.models.document import RequestDocument
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -516,7 +555,7 @@ def get_dashboard_recent_activity(
     session: SessionDep,
     current_user: CurrentUserEmployee,
 ) -> Any:
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -908,6 +947,133 @@ async def upload_request_document(
     return document
 
 
+@router.post(
+    "/{request_id}/documents/attach-from-vault",
+    response_model=RequestDocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def attach_vault_document_to_request(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: AttachFromVaultRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status not in {"DRAFT", "CORRECTION_REQUIRED"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Documents can be attached only while drafting or correcting a request",
+        )
+
+    vault_doc = session.get(VaultDocument, body.vault_document_id)
+    if not vault_doc:
+        raise HTTPException(status_code=404, detail="Vault document not found")
+    if vault_doc.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    requirement = session.scalar(
+        select(ServiceDocumentRequirement).where(
+            ServiceDocumentRequirement.id == body.requirement_id,
+            ServiceDocumentRequirement.service_id == service_request.service_id,
+            ServiceDocumentRequirement.is_active.is_(True),
+        )
+    )
+    if not requirement:
+        raise HTTPException(status_code=404, detail="Document requirement not found")
+
+    allowed_types = {allowed.mime_type for allowed in requirement.allowed_file_types}
+    if allowed_types and vault_doc.content_type not in allowed_types:
+        raise HTTPException(status_code=422, detail="Unsupported file type for this requirement")
+
+    max_size = requirement.max_file_size_bytes or get_settings().max_upload_size_bytes
+    if vault_doc.size_bytes > max_size:
+        raise HTTPException(status_code=413, detail="Vault document exceeds requirement size limit")
+
+    root = Path(get_settings().file_storage_path).resolve()
+    src_path = (root / vault_doc.storage_key).resolve()
+    if root not in src_path.parents or not src_path.is_file():
+        raise HTTPException(status_code=404, detail="Vault file not found in storage")
+    data = src_path.read_bytes()
+
+    now = datetime.now(tz=UTC)
+    existing_documents = session.scalars(
+        select(RequestDocument).where(
+            RequestDocument.request_id == request_id,
+            RequestDocument.requirement_id == body.requirement_id,
+            RequestDocument.is_current.is_(True),
+        )
+    ).all()
+    for existing_document in existing_documents:
+        existing_document.is_current = False
+        existing_document.replaced_at = now
+        session.add(existing_document)
+
+    latest_version = (
+        session.scalar(
+            select(RequestDocument.version)
+            .where(
+                RequestDocument.request_id == request_id,
+                RequestDocument.requirement_id == body.requirement_id,
+            )
+            .order_by(RequestDocument.version.desc())
+            .limit(1)
+        )
+        or 0
+    )
+    storage_key = _write_private_upload(
+        request_id=request_id,
+        original_filename=vault_doc.original_filename,
+        data=data,
+    )
+    document = RequestDocument(
+        request_id=request_id,
+        requirement_id=body.requirement_id,
+        uploaded_by_id=current_user.id,
+        storage_key=storage_key,
+        original_filename=vault_doc.original_filename,
+        content_type=vault_doc.content_type,
+        size_bytes=len(data),
+        sha256=sha256(data).hexdigest(),
+        version=latest_version + 1,
+        is_current=True,
+        uploaded_at=now,
+    )
+    session.add(document)
+
+    if service_request.status == "CORRECTION_REQUIRED":
+        session.flush()
+        pending_reupload = (
+            session.scalar(
+                select(func.count())
+                .select_from(RequestDocument)
+                .where(
+                    RequestDocument.request_id == request_id,
+                    RequestDocument.is_current.is_(True),
+                    RequestDocument.status == "REUPLOAD_REQUIRED",
+                )
+            )
+            or 0
+        )
+        if pending_reupload == 0:
+            _perform_transition(
+                session,
+                service_request,
+                current_user,
+                "UNDER_REVIEW",
+                RequestAction.SUBMIT_CORRECTION,
+                note="All replacements attached from vault.",
+            )
+
+    session.commit()
+    session.refresh(document)
+    return document
+
+
 @router.get("/{request_id}/documents/{document_id}/download")
 def download_request_document(
     request_id: UUID,
@@ -1057,6 +1223,134 @@ def review_request_document(
     return review
 
 
+def _serialize_interaction(
+    session: Session, interaction: RequestInteraction
+) -> RequestInteractionResponse:
+    slot = session.get(CentreVisitSlot, interaction.slot_id) if interaction.slot_id else None
+    staff_name: str | None = None
+    if slot:
+        emp = session.get(EmployeeProfile, slot.assigned_staff_id)
+        staff_name = emp.full_name if emp else None
+    return RequestInteractionResponse(
+        id=interaction.id,
+        request_id=interaction.request_id,
+        requirement_id=interaction.requirement_id,
+        requested_by_id=interaction.requested_by_id,
+        scheduled_by_id=interaction.scheduled_by_id,
+        outcome_recorded_by_id=interaction.outcome_recorded_by_id,
+        status=interaction.status,
+        reason=interaction.reason,
+        instructions=interaction.instructions,
+        scheduled_at=interaction.scheduled_at,
+        slot_id=interaction.slot_id,
+        postpone_count=interaction.postpone_count,
+        outcome_note=interaction.outcome_note,
+        attending_staff_id=slot.assigned_staff_id if slot else None,
+        attending_staff_name=staff_name,
+        slot_date=slot.slot_date if slot else None,
+        slot_start_time=slot.start_time if slot else None,
+        slot_end_time=slot.end_time if slot else None,
+        created_at=interaction.created_at,
+        updated_at=interaction.updated_at,
+    )
+
+
+def _allot_visit_slot_for_interaction(
+    *,
+    session: Session,
+    service_request: ServiceRequest,
+    interaction: RequestInteraction,
+    actor_user: User,
+    slot_date: date,
+    start_time: time,
+    attending_staff_id: UUID,
+) -> CentreVisitSlot:
+    if not service_request.selected_centre_id:
+        raise HTTPException(status_code=409, detail="Request has no selected centre")
+
+    staff_profile = session.get(EmployeeProfile, attending_staff_id)
+    staff_user = session.get(User, attending_staff_id)
+    if (
+        not staff_profile
+        or not staff_user
+        or not staff_user.is_active
+        or staff_profile.approval_status != "APPROVED"
+        or staff_profile.centre_id != service_request.selected_centre_id
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Attending staff must be an active approved employee of the request's centre",
+        )
+
+    settings_row = session.get(CentreSlotSettings, service_request.selected_centre_id)
+    if settings_row:
+        working_days = {int(d) for d in settings_row.working_days.split(",") if d != ""}
+        win_start = settings_row.start_time
+        win_end = settings_row.end_time
+        slot_len = settings_row.slot_length_minutes
+    else:
+        working_days = {0, 1, 2, 3, 4, 5}
+        win_start = time(9, 30)
+        win_end = time(17, 0)
+        slot_len = 15
+
+    if slot_date.weekday() not in working_days:
+        raise HTTPException(
+            status_code=422,
+            detail="Selected date is outside the centre's working days",
+        )
+
+    end_dt = datetime.combine(slot_date, start_time) + timedelta(minutes=slot_len)
+    if end_dt.date() != slot_date or start_time < win_start or end_dt.time() > win_end:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Slot must fall within centre working hours ({win_start} - {win_end})",
+        )
+    end_time = end_dt.time()
+
+    overlapping = session.scalar(
+        select(CentreVisitSlot).where(
+            CentreVisitSlot.assigned_staff_id == attending_staff_id,
+            CentreVisitSlot.slot_date == slot_date,
+            CentreVisitSlot.start_time < end_time,
+            CentreVisitSlot.end_time > start_time,
+        )
+    )
+    if overlapping:
+        raise HTTPException(
+            status_code=409,
+            detail="Attending staff member already has a visit slot booked at this time",
+        )
+
+    slot = CentreVisitSlot(
+        centre_id=service_request.selected_centre_id,
+        assigned_staff_id=attending_staff_id,
+        slot_date=slot_date,
+        start_time=start_time,
+        end_time=end_time,
+        capacity=1,
+        booked_count=1,
+        is_active=True,
+        created_by_id=actor_user.id,
+    )
+    session.add(slot)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Attending staff member already has a visit slot booked at this time",
+        ) from None
+
+    interaction.slot_id = slot.id
+    interaction.status = "SCHEDULED"
+    interaction.scheduled_at = datetime.combine(slot_date, start_time, tzinfo=UTC)
+    interaction.scheduled_by_id = actor_user.id
+    session.add(interaction)
+    return slot
+
+
 @router.get("/{request_id}/interactions", response_model=list[RequestInteractionResponse])
 def list_request_interactions(
     request_id: UUID,
@@ -1072,7 +1366,7 @@ def list_request_interactions(
         .where(RequestInteraction.request_id == request_id)
         .order_by(RequestInteraction.created_at.asc())
     ).all()
-    return interactions
+    return [_serialize_interaction(session, item) for item in interactions]
 
 
 @router.post(
@@ -1139,7 +1433,7 @@ def schedule_request_interaction(
     body: ScheduleInteractionRequest,
 ) -> Any:
     if current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.approval_status != "APPROVED":
@@ -1222,6 +1516,34 @@ def record_interaction_outcome(
     interaction.status = body.outcome
     interaction.outcome_note = body.note
     interaction.outcome_recorded_by_id = current_user.id
+
+    if body.outcome == "MISSED":
+        # A missed slot without postponement counts as one postponement
+        interaction.postpone_count += 1
+        old_slot_id = interaction.slot_id
+        interaction.slot_id = None
+        session.add(interaction)
+        session.flush()
+        if old_slot_id is not None:
+            missed_slot = session.get(CentreVisitSlot, old_slot_id)
+            if missed_slot:
+                session.delete(missed_slot)
+        if interaction.postpone_count >= 3 and service_request.selected_centre_id:
+            admins = session.scalars(
+                select(CentreAdministrator).where(
+                    CentreAdministrator.centre_id == service_request.selected_centre_id
+                )
+            ).all()
+            for admin in admins:
+                _safe_add_notification(
+                    session,
+                    user_id=admin.user_id,
+                    request_id=service_request.id,
+                    event_type="interaction_missed_escalation",
+                    title="Missed visit requires Manager decision",
+                    body="A citizen missed their scheduled visit after reaching the postponement limit. Please reschedule or cancel.",
+                )
+
     session.add(interaction)
 
     next_status = "UNDER_REVIEW" if body.outcome == "COMPLETED" else "INTERACTION_REQUIRED"
@@ -1231,7 +1553,290 @@ def record_interaction_outcome(
     )
     session.commit()
     session.refresh(interaction)
-    return interaction
+    return _serialize_interaction(session, interaction)
+
+
+@router.post("/{request_id}/interactions/allot-slot", response_model=RequestInteractionResponse)
+def allot_visit_slot(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    body: AllotVisitSlotRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+
+    if current_user.role == "centre_employee":
+        emp = session.get(EmployeeProfile, current_user.id)
+        if not emp or emp.approval_status != "APPROVED":
+            raise HTTPException(status_code=403, detail="Account pending approval by centre")
+        if emp.centre_id != service_request.selected_centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for another centre")
+        _verify_active_assignment(current_user, service_request, session)
+    elif current_user.role == "centre_administrator":
+        admin = session.get(CentreAdministrator, current_user.id)
+        if not admin or admin.centre_id != service_request.selected_centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for another centre")
+    else:
+        raise HTTPException(status_code=403, detail="Only centre staff can allot visit slots")
+
+    if service_request.status != "INTERACTION_REQUIRED":
+        raise HTTPException(status_code=409, detail="Request must require interaction")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == body.interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status.in_(["REQUESTED", "MISSED"]),
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Schedulable interaction not found")
+
+    slot = _allot_visit_slot_for_interaction(
+        session=session,
+        service_request=service_request,
+        interaction=interaction,
+        actor_user=current_user,
+        slot_date=body.slot_date,
+        start_time=body.start_time,
+        attending_staff_id=body.attending_staff_id,
+    )
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "INTERACTION_SCHEDULED",
+        RequestAction.INTERACTION_SCHEDULED,
+        note=f"Allotted visit slot {slot.slot_date} {slot.start_time}-{slot.end_time}",
+        notification_event="interaction_scheduled",
+        notification_title="CRITICAL: Visit slot allotted",
+        notification_body=f"Your centre visit is allotted for {slot.slot_date} at {slot.start_time}.",
+    )
+    session.commit()
+    session.refresh(interaction)
+    return _serialize_interaction(session, interaction)
+
+
+@router.post(
+    "/{request_id}/interactions/{interaction_id}/postpone",
+    response_model=RequestInteractionResponse,
+)
+def postpone_visit_slot(
+    *,
+    request_id: UUID,
+    interaction_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: PostponeVisitSlotRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status != "INTERACTION_SCHEDULED":
+        raise HTTPException(status_code=409, detail="Request must have a scheduled interaction")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status == "SCHEDULED",
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Scheduled interaction not found")
+
+    if interaction.postpone_count >= 3:
+        raise HTTPException(
+            status_code=409,
+            detail="Maximum of 3 postponements reached. A missed visit must be reviewed by the Centre Manager.",
+        )
+
+    old_slot_id = interaction.slot_id
+    interaction.postpone_count += 1
+    interaction.slot_id = None
+    interaction.status = "REQUESTED"
+    interaction.scheduled_at = None
+    session.add(interaction)
+    session.flush()
+
+    if old_slot_id is not None:
+        old_slot = session.get(CentreVisitSlot, old_slot_id)
+        if old_slot:
+            session.delete(old_slot)
+
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "INTERACTION_REQUIRED",
+        RequestAction.INTERACTION_RESCHEDULED,
+        note=body.reason or f"Citizen postponed visit (#{interaction.postpone_count}); awaiting staff re-allotment",
+        notification_event="interaction_postponed",
+        notification_title="Visit postponed by citizen",
+        notification_body="Citizen postponed the visit. Please allot a new visit slot.",
+    )
+    session.commit()
+    session.refresh(interaction)
+    return _serialize_interaction(session, interaction)
+
+
+@router.post(
+    "/{request_id}/interactions/{interaction_id}/manager-decision",
+    response_model=RequestInteractionResponse,
+)
+def manager_interaction_decision(
+    *,
+    request_id: UUID,
+    interaction_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCentreAdmin,
+    body: ManagerInteractionDecisionRequest,
+) -> Any:
+    admin = session.get(CentreAdministrator, current_user.id)
+    if not admin:
+        raise HTTPException(status_code=403, detail="Centre administrator profile not found")
+
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.selected_centre_id != admin.centre_id:
+        raise HTTPException(status_code=403, detail="Not authorized for another centre")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status == "MISSED",
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Missed interaction not found")
+
+    if body.decision == "RESCHEDULE":
+        if body.slot_date is None or body.start_time is None or body.attending_staff_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="slot_date, start_time, and attending_staff_id are required to reschedule",
+            )
+        slot = _allot_visit_slot_for_interaction(
+            session=session,
+            service_request=service_request,
+            interaction=interaction,
+            actor_user=current_user,
+            slot_date=body.slot_date,
+            start_time=body.start_time,
+            attending_staff_id=body.attending_staff_id,
+        )
+        _perform_transition(
+            session,
+            service_request,
+            current_user,
+            "INTERACTION_SCHEDULED",
+            RequestAction.INTERACTION_RESCHEDULED,
+            note=body.reason
+            or f"Centre Manager rescheduled missed visit to {slot.slot_date} {slot.start_time}",
+            notification_event="interaction_scheduled",
+            notification_title="CRITICAL: Visit rescheduled by Centre Manager",
+            notification_body=f"Your visit has been rescheduled to {slot.slot_date} at {slot.start_time}.",
+        )
+        log_audit(
+            session,
+            actor_id=current_user.id,
+            action="manager_reschedule_missed_visit",
+            target_resource_type="ServiceRequest",
+            target_resource_id=str(service_request.id),
+            details={"interaction_id": str(interaction.id), "slot_id": str(slot.id)},
+        )
+        session.commit()
+        session.refresh(interaction)
+        return _serialize_interaction(session, interaction)
+
+    # decision == "CANCEL": treated as citizen cancellation at stage 3 (Ready for Visit)
+    # applying 6.4 retention/refund rules.
+    now = datetime.now(tz=UTC)
+    interaction.status = "CANCELLED"
+    interaction.slot_id = None
+    interaction.outcome_note = body.reason or "Cancelled by Centre Manager after missed visit"
+    interaction.outcome_recorded_by_id = current_user.id
+    session.add(interaction)
+
+    payments = session.scalars(
+        select(RequestPayment).where(RequestPayment.request_id == request_id)
+    ).all()
+    for p in payments:
+        if p.status == "PENDING":
+            p.status = "CANCELLED"
+            p.cancelled_at = now
+            session.add(p)
+        elif p.status == "CONFIRMED" and p.provider != "refund":
+            refund_record = RequestPayment(
+                request_id=request_id,
+                amount=p.amount,
+                currency=p.currency,
+                status="CONFIRMED",
+                provider="refund",
+                provider_reference=f"refund_{p.id}_{uuid4().hex[:8]}",
+                components_json=json.dumps(
+                    {
+                        "type": "refund",
+                        "stage_reached": 3,
+                        "stage_name": "READY_FOR_VISIT",
+                        "original_payment_id": str(p.id),
+                        "retained_amount": "0.00",
+                        "refund_amount": str(p.amount),
+                    }
+                ),
+                confirmed_at=now,
+            )
+            session.add(refund_record)
+
+    active_assignments = session.scalars(
+        select(RequestAssignment).where(
+            RequestAssignment.request_id == request_id,
+            RequestAssignment.is_active.is_(True),
+        )
+    ).all()
+    for assignment in active_assignments:
+        assignment.is_active = False
+        assignment.revoked_at = now
+        session.add(assignment)
+        _safe_add_notification(
+            session,
+            user_id=assignment.employee_id,
+            request_id=request_id,
+            event_type="request_cancelled",
+            title="Request cancelled by Centre Manager",
+            body=interaction.outcome_note,
+        )
+
+    service_request.cancelled_at = now
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "CANCELLED",
+        RequestAction.CANCEL,
+        note=interaction.outcome_note,
+        notification_event="request_cancelled",
+        notification_title="Request cancelled after missed visit",
+        notification_body=interaction.outcome_note,
+    )
+    log_audit(
+        session,
+        actor_id=current_user.id,
+        action="manager_cancel_missed_visit",
+        target_resource_type="ServiceRequest",
+        target_resource_id=str(service_request.id),
+        details={"interaction_id": str(interaction.id), "stage_reached": 3},
+    )
+    session.commit()
+    session.refresh(interaction)
+    return _serialize_interaction(session, interaction)
 
 
 @router.get("/{request_id}/messages", response_model=list[RequestMessageResponse])
@@ -1464,7 +2069,7 @@ def reassign_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import CentreAdministrator, EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     if current_user.role not in {"centre_administrator", "system_administrator"}:
         raise HTTPException(status_code=403, detail="Not authorized")
@@ -1609,7 +2214,7 @@ def list_request_payments(
         if service_request.citizen_id != current_user.id:
             raise HTTPException(status_code=403, detail="Not authorized")
     elif current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.centre_id != service_request.selected_centre_id:
@@ -1703,7 +2308,7 @@ def _can_pay_for_request(current_user: User, service_request: ServiceRequest, se
     if current_user.role == "citizen":
         return service_request.citizen_id == current_user.id
     if current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         return bool(emp and emp.centre_id == service_request.selected_centre_id)
@@ -1966,7 +2571,7 @@ def accept_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee or not employee.is_available:
@@ -2073,7 +2678,7 @@ def _verify_request_access(user: Any, service_request: ServiceRequest, session: 
     if user.role == "centre_employee":
         if service_request.status == "DRAFT":
             raise HTTPException(status_code=403, detail="Staff cannot access draft requests")
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         employee = session.get(EmployeeProfile, user.id)
         if not employee or employee.approval_status != "APPROVED":
@@ -2122,7 +2727,7 @@ def _verify_document_access(user: Any, service_request: ServiceRequest, session:
 def _verify_active_assignment(user: Any, service_request: ServiceRequest, session: Any) -> None:
     from datetime import UTC, datetime
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     if user.role == "system_administrator":
         return
@@ -2547,7 +3152,7 @@ def complete_request(
         raise HTTPException(status_code=403, detail="Not authorized")
 
     if current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.approval_status != "APPROVED":
@@ -2670,7 +3275,199 @@ def get_request_output(
     if not output:
         raise HTTPException(status_code=404, detail="Output not found")
 
-    return output
+    ver = session.scalar(
+        select(CertificateVerification).where(CertificateVerification.output_id == output.id)
+    )
+    return CompletedOutputResponse(
+        id=output.id,
+        request_id=output.request_id,
+        created_by_id=output.created_by_id,
+        original_filename=output.original_filename,
+        content_type=output.content_type,
+        collection_instructions=output.collection_instructions,
+        fee_collected=output.fee_collected,
+        amount=float(output.amount) if output.amount is not None else None,
+        note=output.note,
+        created_at=output.created_at,
+        verification_code=ver.verification_code if ver else None,
+    )
+
+
+@router.post("/{request_id}/output/certificate", response_model=CompletedOutputResponse)
+async def upload_completed_certificate(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserEmployee,
+    file: Annotated[UploadFile, File()],
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    _verify_active_assignment(current_user, service_request, session)
+    if service_request.status not in {"COMPLETED", "CLOSED"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Certificate can only be uploaded for completed or closed requests",
+        )
+
+    output = session.scalar(select(CompletedOutput).where(CompletedOutput.request_id == request_id))
+    if not output:
+        raise HTTPException(status_code=404, detail="Completed output record not found")
+
+    content_type = file.content_type or "application/octet-stream"
+    original_filename = PurePath(file.filename or "certificate.pdf").name[:255] or "certificate.pdf"
+    suffix = Path(original_filename).suffix.lower()
+    allowed_extensions = _ALLOWED_EXTENSIONS_BY_MIME.get(content_type)
+    if not allowed_extensions or suffix not in allowed_extensions:
+        raise HTTPException(status_code=422, detail="Unsupported certificate file type")
+
+    try:
+        data = await file.read()
+    finally:
+        await file.close()
+
+    size = len(data)
+    if size == 0:
+        raise HTTPException(status_code=422, detail="Uploaded certificate must not be empty")
+    if size > get_settings().max_upload_size_bytes:
+        raise HTTPException(status_code=413, detail="Uploaded certificate exceeds allowed size")
+
+    storage_key = _write_private_upload(
+        request_id=request_id,
+        original_filename=original_filename,
+        data=data,
+    )
+    file_hash = sha256(data).hexdigest()
+
+    output.storage_key = storage_key
+    output.original_filename = original_filename
+    output.content_type = content_type
+    session.add(output)
+
+    ver = session.scalar(
+        select(CertificateVerification).where(CertificateVerification.output_id == output.id)
+    )
+    if not ver:
+        ver = CertificateVerification(
+            request_id=request_id,
+            output_id=output.id,
+            verification_code=f"VRF-{secrets.token_hex(8).upper()}",
+            file_sha256=file_hash,
+            issued_by_centre_id=service_request.selected_centre_id,
+        )
+    else:
+        ver.file_sha256 = file_hash
+        ver.issued_at = datetime.now(tz=UTC)
+    session.add(ver)
+    session.commit()
+    session.refresh(output)
+    session.refresh(ver)
+
+    return CompletedOutputResponse(
+        id=output.id,
+        request_id=output.request_id,
+        created_by_id=output.created_by_id,
+        original_filename=output.original_filename,
+        content_type=output.content_type,
+        collection_instructions=output.collection_instructions,
+        fee_collected=output.fee_collected,
+        amount=float(output.amount) if output.amount is not None else None,
+        note=output.note,
+        created_at=output.created_at,
+        verification_code=ver.verification_code,
+    )
+
+
+@router.get("/{request_id}/output/certificate")
+def download_completed_certificate(
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> FileResponse:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    _verify_request_access(current_user, service_request, session)
+
+    output = session.scalar(select(CompletedOutput).where(CompletedOutput.request_id == request_id))
+    if not output or not output.storage_key:
+        raise HTTPException(status_code=404, detail="Certificate file not found")
+
+    root = Path(get_settings().file_storage_path).resolve()
+    file_path = (root / output.storage_key).resolve()
+    if root not in file_path.parents or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="Certificate file not found in storage")
+
+    return FileResponse(
+        path=file_path,
+        media_type=output.content_type or "application/octet-stream",
+        filename=output.original_filename or "certificate.pdf",
+    )
+
+
+@router.post(
+    "/{request_id}/rating",
+    response_model=RequestRatingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_request_rating(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: RequestRatingCreate,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status not in {"COMPLETED", "CLOSED"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Only completed or closed requests can be rated",
+        )
+    if not service_request.selected_centre_id:
+        raise HTTPException(status_code=409, detail="Request has no selected centre")
+
+    existing = session.scalar(
+        select(RequestRating).where(RequestRating.request_id == request_id)
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="Request has already been rated")
+
+    assignment = session.scalar(
+        select(RequestAssignment)
+        .where(RequestAssignment.request_id == request_id)
+        .order_by(RequestAssignment.assigned_at.desc())
+        .limit(1)
+    )
+    rating_row = RequestRating(
+        request_id=request_id,
+        citizen_id=current_user.id,
+        centre_id=service_request.selected_centre_id,
+        employee_id=assignment.employee_id if assignment else None,
+        rating=body.rating,
+        comment=body.comment.strip() if body.comment else None,
+    )
+    session.add(rating_row)
+    session.commit()
+    session.refresh(rating_row)
+    return rating_row
+
+
+@router.get("/{request_id}/rating", response_model=RequestRatingResponse | None)
+def get_request_rating(
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    _verify_request_access(current_user, service_request, session)
+    return session.scalar(select(RequestRating).where(RequestRating.request_id == request_id))
 
 
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -2710,7 +3507,7 @@ def accept_and_start_review_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, CitizenProfile, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee or not employee.is_available:
