@@ -2,6 +2,7 @@ from app.models.assignment import RequestAssignment, RequestHistory
 from app.models.audit import AuditLog
 from app.models.centre import AkshayaCentre
 from app.models.document import RequestDocument, RequestDocumentReview
+from app.models.engagement import ReminderLog, RequestRating
 from app.models.enums import RequestAction
 from app.models.escalation import Escalation
 from app.models.interaction import CentreSlotSettings, CentreVisitSlot, RequestInteraction
@@ -61,4 +62,6 @@ __all__ = [
     "Scheme",
     "EligibilityRule",
     "CertificateVerification",
+    "ReminderLog",
+    "RequestRating",
 ]

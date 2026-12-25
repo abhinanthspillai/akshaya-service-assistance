@@ -129,6 +129,22 @@ export const VISIT_SLOT_TRANSLATIONS: Record<string, { en: string; ml: string }>
     en: 'This confirms the file was issued through SAHAYA and does not replace official government verification.',
     ml: 'ഈ ഫയൽ സഹായ വഴി നൽകിയതാണെന്ന് ഇത് സ്ഥിരീകരിക്കുന്നു; ഇത് ഔദ്യോഗിക സർക്കാർ പരിശോധനയ്ക്ക് പകരമല്ല.',
   },
+  'rating.title': {
+    en: 'Rate This Service',
+    ml: 'ഈ സേവനം വിലയിരുത്തുക',
+  },
+  'rating.submit': {
+    en: 'Submit Rating',
+    ml: 'റേറ്റിംഗ് സമർപ്പിക്കുക',
+  },
+  'scorecard.title': {
+    en: 'Centre Scorecard',
+    ml: 'കേന്ദ്രത്തിന്റെ സ്കോർകാർഡ്',
+  },
+  'scorecard.notEnoughData': {
+    en: 'Not enough data yet (minimum 5 completed requests required).',
+    ml: 'മതിയായ ഡാറ്റ ഇതുവരെ ലഭ്യമല്ല.',
+  },
 };
 
 export function tVisit(key: string, lang: SupportedLang = 'en'): string {

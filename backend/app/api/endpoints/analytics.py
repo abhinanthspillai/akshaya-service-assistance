@@ -5,7 +5,9 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, CurrentUserSysAdmin, SessionDep
+from app.core.audit import log_audit
 from app.models.assignment import RequestAssignment
+from app.services.reminders import run_daily_reminders
 from app.models.centre import AkshayaCentre
 from app.models.escalation import Escalation
 from app.models.profile import CentreAdministrator, EmployeeProfile
@@ -187,3 +189,22 @@ def get_platform_analytics(
         centres_summary=centres_summary,
         top_services=top_services,
     )
+
+
+@router.post("/reminders/run")
+def trigger_daily_reminders(
+    session: SessionDep,
+    current_user: CurrentUserSysAdmin,
+) -> dict[str, Any]:
+    counts = run_daily_reminders(session)
+    log_audit(
+        session,
+        actor_id=current_user.id,
+        action="run_daily_reminders",
+        target_resource_type="ReminderLog",
+        target_resource_id="batch",
+        details=counts,
+    )
+    session.commit()
+    return {"sent_counts": counts, "total_sent": sum(counts.values())}
+
