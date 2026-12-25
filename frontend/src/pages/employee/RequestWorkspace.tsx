@@ -22,6 +22,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { tVisit } from '../../utils/i18n';
 
 interface ServiceRequest {
   id: string;
@@ -189,7 +190,10 @@ export function RequestWorkspace() {
   const [interactionReason, setInteractionReason] = useState<string>('');
   const [interactionInstructions, setInteractionInstructions] = useState<string>('');
   const [targetInteractionId, setTargetInteractionId] = useState<string>('');
-  const [scheduledAtTime, setScheduledAtTime] = useState<string>('');
+  const [slotDate, setSlotDate] = useState<string>('');
+  const [slotStartTime, setSlotStartTime] = useState<string>('10:00');
+  const [attendingStaffId, setAttendingStaffId] = useState<string>('');
+  const [centreStaff, setCentreStaff] = useState<Array<{ user_id: string; full_name: string }>>([]);
   const [unableReason, setUnableReason] = useState<string>('');
   const [collectionInstructions, setCollectionInstructions] = useState<string>(
     'Physical signed document available for collection from the Akshaya Centre during office hours (9 AM - 5 PM). Bring original Aadhaar for verification.'
@@ -238,6 +242,16 @@ export function RequestWorkspace() {
         }
         if (paymentsRes.status === 'fulfilled') {
           setPayments(paymentsRes.value.data || []);
+        }
+        try {
+          const staffRes = await api.get('/staff/employees');
+          const staffList = (staffRes.data || []).filter((s: { is_active?: boolean }) => s.is_active !== false);
+          setCentreStaff(staffList);
+          if (!attendingStaffId && staffList.length > 0) {
+            setAttendingStaffId(staffList[0].user_id);
+          }
+        } catch {
+          setCentreStaff([]);
         }
 
         if (reqRes.data.status === 'COMPLETED') {
@@ -488,21 +502,22 @@ export function RequestWorkspace() {
 
   const submitScheduleInteractionModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!request || !targetInteractionId || !scheduledAtTime) return;
+    if (!request || !targetInteractionId || !slotDate || !slotStartTime || !attendingStaffId) return;
     setIsActionLoading(true);
     try {
-      const scheduledUtc = new Date(scheduledAtTime).toISOString();
-      await api.post(`/requests/${request.id}/schedule-interaction`, {
+      await api.post(`/requests/${request.id}/interactions/allot-slot`, {
         interaction_id: targetInteractionId,
-        scheduled_at: scheduledUtc,
+        slot_date: slotDate,
+        start_time: `${slotStartTime}:00`,
+        attending_staff_id: attendingStaffId,
       });
       setActiveModal(null);
-      setScheduledAtTime('');
-      triggerNotification('Interaction appointment confirmed.');
+      setSlotDate('');
+      triggerNotification('Visit slot allotted and citizen notified.');
       await fetchWorkspace();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setError(err.response?.data?.detail || 'Failed to schedule interaction.');
+      setError(err.response?.data?.detail || 'Failed to allot visit slot.');
     } finally {
       setIsActionLoading(false);
     }
@@ -1515,26 +1530,51 @@ export function RequestWorkspace() {
         </div>
       )}
 
-      {/* MODAL 3: Schedule Interaction */}
+      {/* MODAL 3: Allot Visit Slot */}
       {activeModal === 'schedule_interaction' && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 border border-slate-100">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Schedule Centre Visit</h3>
+              <h3 className="text-base font-bold text-slate-900">{tVisit('visit.allotTitle')}</h3>
               <button onClick={() => setActiveModal(null)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400">
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={submitScheduleInteractionModal} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">Date &amp; Time (Local)</label>
+                <label className="text-xs font-semibold text-slate-700">{tVisit('visit.date')}</label>
                 <input
-                  type="datetime-local"
+                  type="date"
                   required
-                  value={scheduledAtTime}
-                  onChange={(e) => setScheduledAtTime(e.target.value)}
+                  value={slotDate}
+                  onChange={(e) => setSlotDate(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">{tVisit('visit.startTime')}</label>
+                <input
+                  type="time"
+                  required
+                  value={slotStartTime}
+                  onChange={(e) => setSlotStartTime(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">{tVisit('visit.attendingStaff')}</label>
+                <select
+                  required
+                  value={attendingStaffId}
+                  onChange={(e) => setAttendingStaffId(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none"
+                >
+                  {centreStaff.map((staff) => (
+                    <option key={staff.user_id} value={staff.user_id}>
+                      {staff.full_name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -1547,10 +1587,10 @@ export function RequestWorkspace() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isActionLoading || !scheduledAtTime}
+                  disabled={isActionLoading || !slotDate || !slotStartTime || !attendingStaffId}
                   className="px-4.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold disabled:opacity-50"
                 >
-                  Confirm Appointment
+                  {tVisit('visit.allotButton')}
                 </button>
               </div>
             </form>

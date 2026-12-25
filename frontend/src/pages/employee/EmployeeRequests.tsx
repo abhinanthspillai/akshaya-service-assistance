@@ -10,6 +10,7 @@ import {
   ChevronLeft
 } from 'lucide-react';
 import { formatStatus } from '../../utils/format';
+import { getStatusColorClass } from '../../utils/statusColors';
 
 interface ServiceRequest {
   id: string;
@@ -188,7 +189,7 @@ export function EmployeeRequests() {
                         <p className="font-semibold text-mono-text">{req.service_name_snapshot}</p>
                       </td>
                       <td className="p-4">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase border ${badge.bg} ${badge.text} ${badge.border}`}>
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase border ${getStatusColorClass(req.status)}`}>
                           {formatStatus(req.status)}
                         </span>
                       </td>

@@ -3,6 +3,7 @@ import hmac
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+import pytest
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -13,7 +14,14 @@ from app.models.service import CentreSupportedService, Service
 from app.models.user import User
 
 
-def test_razorpay_order_creation_and_verification(client: TestClient, db_session: Session) -> None:
+def test_razorpay_order_creation_and_verification(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Force deterministic offline/mock Razorpay mode regardless of local .env keys
+    settings = get_settings()
+    monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_placeholder")
+    monkeypatch.setattr(settings, "razorpay_key_secret", "placeholder_secret")
+
     # 1. Setup Service and Centre
     service = Service(
         name="Razorpay Test Service",

@@ -1,3 +1,4 @@
+from datetime import date, time
 from typing import Any
 from uuid import UUID
 
@@ -7,10 +8,16 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, CurrentUserSysAdmin, SessionDep
 from app.core.audit import log_audit
 from app.models.centre import AkshayaCentre
+from app.models.interaction import CentreSlotSettings, CentreVisitSlot
 from app.models.profile import CentreAdministrator
 from app.models.service import CentreSupportedService, Service
 from app.models.user import User
 from app.schemas.centre import AkshayaCentreCreate, AkshayaCentreResponse, AkshayaCentreUpdate
+from app.schemas.interaction import (
+    CentreSlotSettingsResponse,
+    CentreSlotSettingsUpdate,
+    CentreVisitSlotResponse,
+)
 from app.schemas.service import (
     CentreSupportedServiceCreate,
     CentreSupportedServiceResponse,
@@ -244,3 +251,100 @@ def remove_centre_service(
     )
     session.commit()
     return None
+
+
+@router.get("/{centre_id}/slot-settings", response_model=CentreSlotSettingsResponse)
+def get_centre_slot_settings(
+    centre_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> Any:
+    centre = session.get(AkshayaCentre, centre_id)
+    if not centre:
+        raise HTTPException(status_code=404, detail="Centre not found")
+
+    settings_row = session.get(CentreSlotSettings, centre_id)
+    if not settings_row:
+        return CentreSlotSettingsResponse(
+            centre_id=centre_id,
+            working_days=[0, 1, 2, 3, 4, 5],
+            start_time=time(9, 30),
+            end_time=time(17, 0),
+            slot_length_minutes=15,
+            updated_at=None,
+        )
+    return CentreSlotSettingsResponse(
+        centre_id=centre_id,
+        working_days=[int(d) for d in settings_row.working_days.split(",") if d != ""],
+        start_time=settings_row.start_time,
+        end_time=settings_row.end_time,
+        slot_length_minutes=settings_row.slot_length_minutes,
+        updated_at=settings_row.updated_at,
+    )
+
+
+@router.put("/{centre_id}/slot-settings", response_model=CentreSlotSettingsResponse)
+def update_centre_slot_settings(
+    *,
+    centre_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    body: CentreSlotSettingsUpdate,
+) -> Any:
+    _verify_centre_admin_or_sysadmin(session, current_user, centre_id)
+    centre = session.get(AkshayaCentre, centre_id)
+    if not centre:
+        raise HTTPException(status_code=404, detail="Centre not found")
+
+    settings_row = session.get(CentreSlotSettings, centre_id)
+    if not settings_row:
+        settings_row = CentreSlotSettings(centre_id=centre_id)
+
+    settings_row.working_days = ",".join(str(d) for d in body.working_days)
+    settings_row.start_time = body.start_time
+    settings_row.end_time = body.end_time
+    settings_row.slot_length_minutes = body.slot_length_minutes
+    settings_row.updated_by_id = current_user.id
+
+    session.add(settings_row)
+    log_audit(
+        session,
+        actor_id=current_user.id,
+        action="update_centre_slot_settings",
+        target_resource_type="CentreSlotSettings",
+        target_resource_id=str(centre_id),
+        details={
+            "working_days": body.working_days,
+            "start_time": str(body.start_time),
+            "end_time": str(body.end_time),
+            "slot_length_minutes": body.slot_length_minutes,
+        },
+    )
+    session.commit()
+    session.refresh(settings_row)
+    return CentreSlotSettingsResponse(
+        centre_id=centre_id,
+        working_days=body.working_days,
+        start_time=settings_row.start_time,
+        end_time=settings_row.end_time,
+        slot_length_minutes=settings_row.slot_length_minutes,
+        updated_at=settings_row.updated_at,
+    )
+
+
+@router.get("/{centre_id}/visit-slots", response_model=list[CentreVisitSlotResponse])
+def list_centre_visit_slots(
+    centre_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    slot_date: date | None = None,
+) -> Any:
+    centre = session.get(AkshayaCentre, centre_id)
+    if not centre:
+        raise HTTPException(status_code=404, detail="Centre not found")
+
+    stmt = select(CentreVisitSlot).where(CentreVisitSlot.centre_id == centre_id)
+    if slot_date is not None:
+        stmt = stmt.where(CentreVisitSlot.slot_date == slot_date)
+    stmt = stmt.order_by(CentreVisitSlot.slot_date.asc(), CentreVisitSlot.start_time.asc())
+    return session.scalars(stmt).all()

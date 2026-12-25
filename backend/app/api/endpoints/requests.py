@@ -1,5 +1,6 @@
+import json
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
 from pathlib import Path, PurePath
 from typing import Annotated, Any, cast
@@ -8,26 +9,29 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
     CurrentUser,
+    CurrentUserCentreAdmin,
     CurrentUserCitizen,
     CurrentUserEmployee,
     SessionDep,
 )
+from app.core.audit import log_audit
 from app.core.config import get_settings
 from app.models.assignment import RequestAssignment, RequestHistory
 from app.models.centre import AkshayaCentre
 from app.models.document import DOCUMENT_REVIEW_DECISIONS, RequestDocument, RequestDocumentReview
 from app.models.enums import RequestAction
-from app.models.interaction import RequestInteraction
+from app.models.interaction import CentreSlotSettings, CentreVisitSlot, RequestInteraction
 from app.models.message import Conversation, RequestMessage
 from app.models.notification import Notification
 from app.models.otp import OtpRequest
 from app.models.output import CompletedOutput
 from app.models.payment import RequestPayment
-from app.models.profile import EmployeeProfile
+from app.models.profile import CentreAdministrator, EmployeeProfile
 from app.models.request import ServiceRequest
 from app.models.service import (
     CentreSupportedService,
@@ -43,7 +47,10 @@ from app.schemas.document import (
 )
 from app.schemas.history import RequestHistoryResponse
 from app.schemas.interaction import (
+    AllotVisitSlotRequest,
     InteractionOutcomeRequest,
+    ManagerInteractionDecisionRequest,
+    PostponeVisitSlotRequest,
     RequestInteractionResponse,
     RequireInteractionRequest,
     ScheduleInteractionRequest,
@@ -100,15 +107,15 @@ ALLOWED_TRANSITIONS = {
         ("CANCELLED", ["citizen"]),
     ],
     "INTERACTION_REQUIRED": [
-        ("INTERACTION_SCHEDULED", ["citizen", "centre_employee"]),
+        ("INTERACTION_SCHEDULED", ["citizen", "centre_employee", "centre_administrator"]),
         ("UNABLE_TO_PROCEED", ["centre_employee", "centre_administrator", "system_administrator"]),
-        ("CANCELLED", ["citizen"]),
+        ("CANCELLED", ["citizen", "centre_administrator"]),
     ],
     "INTERACTION_SCHEDULED": [
         ("UNDER_REVIEW", ["centre_employee", "system"]),
         ("INTERACTION_REQUIRED", ["centre_employee", "system"]),
         ("UNABLE_TO_PROCEED", ["centre_employee", "centre_administrator", "system_administrator"]),
-        ("CANCELLED", ["citizen"]),
+        ("CANCELLED", ["citizen", "centre_administrator"]),
     ],
     "READY_FOR_PROCESSING": [
         ("PROCESSING", ["centre_employee"]),
@@ -252,7 +259,7 @@ def list_requests(
         stmt = stmt.where(ServiceRequest.citizen_id == current_user.id)
         stmt = stmt.where(ServiceRequest.is_archived_by_citizen.is_(False))
     elif current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, EmployeeProfile
 
         employee = session.get(EmployeeProfile, current_user.id)
         if not employee:
@@ -349,7 +356,7 @@ def get_dashboard_stats(
 
     from sqlalchemy import func
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -437,7 +444,7 @@ def get_dashboard_needs_attention(
     current_user: CurrentUserEmployee,
 ) -> Any:
     from app.models.document import RequestDocument
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -516,7 +523,7 @@ def get_dashboard_recent_activity(
     session: SessionDep,
     current_user: CurrentUserEmployee,
 ) -> Any:
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee:
@@ -1057,6 +1064,134 @@ def review_request_document(
     return review
 
 
+def _serialize_interaction(
+    session: Session, interaction: RequestInteraction
+) -> RequestInteractionResponse:
+    slot = session.get(CentreVisitSlot, interaction.slot_id) if interaction.slot_id else None
+    staff_name: str | None = None
+    if slot:
+        emp = session.get(EmployeeProfile, slot.assigned_staff_id)
+        staff_name = emp.full_name if emp else None
+    return RequestInteractionResponse(
+        id=interaction.id,
+        request_id=interaction.request_id,
+        requirement_id=interaction.requirement_id,
+        requested_by_id=interaction.requested_by_id,
+        scheduled_by_id=interaction.scheduled_by_id,
+        outcome_recorded_by_id=interaction.outcome_recorded_by_id,
+        status=interaction.status,
+        reason=interaction.reason,
+        instructions=interaction.instructions,
+        scheduled_at=interaction.scheduled_at,
+        slot_id=interaction.slot_id,
+        postpone_count=interaction.postpone_count,
+        outcome_note=interaction.outcome_note,
+        attending_staff_id=slot.assigned_staff_id if slot else None,
+        attending_staff_name=staff_name,
+        slot_date=slot.slot_date if slot else None,
+        slot_start_time=slot.start_time if slot else None,
+        slot_end_time=slot.end_time if slot else None,
+        created_at=interaction.created_at,
+        updated_at=interaction.updated_at,
+    )
+
+
+def _allot_visit_slot_for_interaction(
+    *,
+    session: Session,
+    service_request: ServiceRequest,
+    interaction: RequestInteraction,
+    actor_user: User,
+    slot_date: date,
+    start_time: time,
+    attending_staff_id: UUID,
+) -> CentreVisitSlot:
+    if not service_request.selected_centre_id:
+        raise HTTPException(status_code=409, detail="Request has no selected centre")
+
+    staff_profile = session.get(EmployeeProfile, attending_staff_id)
+    staff_user = session.get(User, attending_staff_id)
+    if (
+        not staff_profile
+        or not staff_user
+        or not staff_user.is_active
+        or staff_profile.approval_status != "APPROVED"
+        or staff_profile.centre_id != service_request.selected_centre_id
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Attending staff must be an active approved employee of the request's centre",
+        )
+
+    settings_row = session.get(CentreSlotSettings, service_request.selected_centre_id)
+    if settings_row:
+        working_days = {int(d) for d in settings_row.working_days.split(",") if d != ""}
+        win_start = settings_row.start_time
+        win_end = settings_row.end_time
+        slot_len = settings_row.slot_length_minutes
+    else:
+        working_days = {0, 1, 2, 3, 4, 5}
+        win_start = time(9, 30)
+        win_end = time(17, 0)
+        slot_len = 15
+
+    if slot_date.weekday() not in working_days:
+        raise HTTPException(
+            status_code=422,
+            detail="Selected date is outside the centre's working days",
+        )
+
+    end_dt = datetime.combine(slot_date, start_time) + timedelta(minutes=slot_len)
+    if end_dt.date() != slot_date or start_time < win_start or end_dt.time() > win_end:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Slot must fall within centre working hours ({win_start} - {win_end})",
+        )
+    end_time = end_dt.time()
+
+    overlapping = session.scalar(
+        select(CentreVisitSlot).where(
+            CentreVisitSlot.assigned_staff_id == attending_staff_id,
+            CentreVisitSlot.slot_date == slot_date,
+            CentreVisitSlot.start_time < end_time,
+            CentreVisitSlot.end_time > start_time,
+        )
+    )
+    if overlapping:
+        raise HTTPException(
+            status_code=409,
+            detail="Attending staff member already has a visit slot booked at this time",
+        )
+
+    slot = CentreVisitSlot(
+        centre_id=service_request.selected_centre_id,
+        assigned_staff_id=attending_staff_id,
+        slot_date=slot_date,
+        start_time=start_time,
+        end_time=end_time,
+        capacity=1,
+        booked_count=1,
+        is_active=True,
+        created_by_id=actor_user.id,
+    )
+    session.add(slot)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Attending staff member already has a visit slot booked at this time",
+        ) from None
+
+    interaction.slot_id = slot.id
+    interaction.status = "SCHEDULED"
+    interaction.scheduled_at = datetime.combine(slot_date, start_time, tzinfo=UTC)
+    interaction.scheduled_by_id = actor_user.id
+    session.add(interaction)
+    return slot
+
+
 @router.get("/{request_id}/interactions", response_model=list[RequestInteractionResponse])
 def list_request_interactions(
     request_id: UUID,
@@ -1072,7 +1207,7 @@ def list_request_interactions(
         .where(RequestInteraction.request_id == request_id)
         .order_by(RequestInteraction.created_at.asc())
     ).all()
-    return interactions
+    return [_serialize_interaction(session, item) for item in interactions]
 
 
 @router.post(
@@ -1139,7 +1274,7 @@ def schedule_request_interaction(
     body: ScheduleInteractionRequest,
 ) -> Any:
     if current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.approval_status != "APPROVED":
@@ -1222,6 +1357,34 @@ def record_interaction_outcome(
     interaction.status = body.outcome
     interaction.outcome_note = body.note
     interaction.outcome_recorded_by_id = current_user.id
+
+    if body.outcome == "MISSED":
+        # A missed slot without postponement counts as one postponement
+        interaction.postpone_count += 1
+        old_slot_id = interaction.slot_id
+        interaction.slot_id = None
+        session.add(interaction)
+        session.flush()
+        if old_slot_id is not None:
+            missed_slot = session.get(CentreVisitSlot, old_slot_id)
+            if missed_slot:
+                session.delete(missed_slot)
+        if interaction.postpone_count >= 3 and service_request.selected_centre_id:
+            admins = session.scalars(
+                select(CentreAdministrator).where(
+                    CentreAdministrator.centre_id == service_request.selected_centre_id
+                )
+            ).all()
+            for admin in admins:
+                _safe_add_notification(
+                    session,
+                    user_id=admin.user_id,
+                    request_id=service_request.id,
+                    event_type="interaction_missed_escalation",
+                    title="Missed visit requires Manager decision",
+                    body="A citizen missed their scheduled visit after reaching the postponement limit. Please reschedule or cancel.",
+                )
+
     session.add(interaction)
 
     next_status = "UNDER_REVIEW" if body.outcome == "COMPLETED" else "INTERACTION_REQUIRED"
@@ -1231,7 +1394,290 @@ def record_interaction_outcome(
     )
     session.commit()
     session.refresh(interaction)
-    return interaction
+    return _serialize_interaction(session, interaction)
+
+
+@router.post("/{request_id}/interactions/allot-slot", response_model=RequestInteractionResponse)
+def allot_visit_slot(
+    *,
+    request_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    body: AllotVisitSlotRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+
+    if current_user.role == "centre_employee":
+        emp = session.get(EmployeeProfile, current_user.id)
+        if not emp or emp.approval_status != "APPROVED":
+            raise HTTPException(status_code=403, detail="Account pending approval by centre")
+        if emp.centre_id != service_request.selected_centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for another centre")
+        _verify_active_assignment(current_user, service_request, session)
+    elif current_user.role == "centre_administrator":
+        admin = session.get(CentreAdministrator, current_user.id)
+        if not admin or admin.centre_id != service_request.selected_centre_id:
+            raise HTTPException(status_code=403, detail="Not authorized for another centre")
+    else:
+        raise HTTPException(status_code=403, detail="Only centre staff can allot visit slots")
+
+    if service_request.status != "INTERACTION_REQUIRED":
+        raise HTTPException(status_code=409, detail="Request must require interaction")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == body.interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status.in_(["REQUESTED", "MISSED"]),
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Schedulable interaction not found")
+
+    slot = _allot_visit_slot_for_interaction(
+        session=session,
+        service_request=service_request,
+        interaction=interaction,
+        actor_user=current_user,
+        slot_date=body.slot_date,
+        start_time=body.start_time,
+        attending_staff_id=body.attending_staff_id,
+    )
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "INTERACTION_SCHEDULED",
+        RequestAction.INTERACTION_SCHEDULED,
+        note=f"Allotted visit slot {slot.slot_date} {slot.start_time}-{slot.end_time}",
+        notification_event="interaction_scheduled",
+        notification_title="CRITICAL: Visit slot allotted",
+        notification_body=f"Your centre visit is allotted for {slot.slot_date} at {slot.start_time}.",
+    )
+    session.commit()
+    session.refresh(interaction)
+    return _serialize_interaction(session, interaction)
+
+
+@router.post(
+    "/{request_id}/interactions/{interaction_id}/postpone",
+    response_model=RequestInteractionResponse,
+)
+def postpone_visit_slot(
+    *,
+    request_id: UUID,
+    interaction_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCitizen,
+    body: PostponeVisitSlotRequest,
+) -> Any:
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.citizen_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if service_request.status != "INTERACTION_SCHEDULED":
+        raise HTTPException(status_code=409, detail="Request must have a scheduled interaction")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status == "SCHEDULED",
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Scheduled interaction not found")
+
+    if interaction.postpone_count >= 3:
+        raise HTTPException(
+            status_code=409,
+            detail="Maximum of 3 postponements reached. A missed visit must be reviewed by the Centre Manager.",
+        )
+
+    old_slot_id = interaction.slot_id
+    interaction.postpone_count += 1
+    interaction.slot_id = None
+    interaction.status = "REQUESTED"
+    interaction.scheduled_at = None
+    session.add(interaction)
+    session.flush()
+
+    if old_slot_id is not None:
+        old_slot = session.get(CentreVisitSlot, old_slot_id)
+        if old_slot:
+            session.delete(old_slot)
+
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "INTERACTION_REQUIRED",
+        RequestAction.INTERACTION_RESCHEDULED,
+        note=body.reason or f"Citizen postponed visit (#{interaction.postpone_count}); awaiting staff re-allotment",
+        notification_event="interaction_postponed",
+        notification_title="Visit postponed by citizen",
+        notification_body="Citizen postponed the visit. Please allot a new visit slot.",
+    )
+    session.commit()
+    session.refresh(interaction)
+    return _serialize_interaction(session, interaction)
+
+
+@router.post(
+    "/{request_id}/interactions/{interaction_id}/manager-decision",
+    response_model=RequestInteractionResponse,
+)
+def manager_interaction_decision(
+    *,
+    request_id: UUID,
+    interaction_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUserCentreAdmin,
+    body: ManagerInteractionDecisionRequest,
+) -> Any:
+    admin = session.get(CentreAdministrator, current_user.id)
+    if not admin:
+        raise HTTPException(status_code=403, detail="Centre administrator profile not found")
+
+    service_request = session.get(ServiceRequest, request_id)
+    if not service_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    if service_request.selected_centre_id != admin.centre_id:
+        raise HTTPException(status_code=403, detail="Not authorized for another centre")
+
+    interaction = session.scalar(
+        select(RequestInteraction).where(
+            RequestInteraction.id == interaction_id,
+            RequestInteraction.request_id == request_id,
+            RequestInteraction.status == "MISSED",
+        )
+    )
+    if not interaction:
+        raise HTTPException(status_code=404, detail="Missed interaction not found")
+
+    if body.decision == "RESCHEDULE":
+        if body.slot_date is None or body.start_time is None or body.attending_staff_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="slot_date, start_time, and attending_staff_id are required to reschedule",
+            )
+        slot = _allot_visit_slot_for_interaction(
+            session=session,
+            service_request=service_request,
+            interaction=interaction,
+            actor_user=current_user,
+            slot_date=body.slot_date,
+            start_time=body.start_time,
+            attending_staff_id=body.attending_staff_id,
+        )
+        _perform_transition(
+            session,
+            service_request,
+            current_user,
+            "INTERACTION_SCHEDULED",
+            RequestAction.INTERACTION_RESCHEDULED,
+            note=body.reason
+            or f"Centre Manager rescheduled missed visit to {slot.slot_date} {slot.start_time}",
+            notification_event="interaction_scheduled",
+            notification_title="CRITICAL: Visit rescheduled by Centre Manager",
+            notification_body=f"Your visit has been rescheduled to {slot.slot_date} at {slot.start_time}.",
+        )
+        log_audit(
+            session,
+            actor_id=current_user.id,
+            action="manager_reschedule_missed_visit",
+            target_resource_type="ServiceRequest",
+            target_resource_id=str(service_request.id),
+            details={"interaction_id": str(interaction.id), "slot_id": str(slot.id)},
+        )
+        session.commit()
+        session.refresh(interaction)
+        return _serialize_interaction(session, interaction)
+
+    # decision == "CANCEL": treated as citizen cancellation at stage 3 (Ready for Visit)
+    # applying 6.4 retention/refund rules.
+    now = datetime.now(tz=UTC)
+    interaction.status = "CANCELLED"
+    interaction.slot_id = None
+    interaction.outcome_note = body.reason or "Cancelled by Centre Manager after missed visit"
+    interaction.outcome_recorded_by_id = current_user.id
+    session.add(interaction)
+
+    payments = session.scalars(
+        select(RequestPayment).where(RequestPayment.request_id == request_id)
+    ).all()
+    for p in payments:
+        if p.status == "PENDING":
+            p.status = "CANCELLED"
+            p.cancelled_at = now
+            session.add(p)
+        elif p.status == "CONFIRMED" and p.provider != "refund":
+            refund_record = RequestPayment(
+                request_id=request_id,
+                amount=p.amount,
+                currency=p.currency,
+                status="CONFIRMED",
+                provider="refund",
+                provider_reference=f"refund_{p.id}_{uuid4().hex[:8]}",
+                components_json=json.dumps(
+                    {
+                        "type": "refund",
+                        "stage_reached": 3,
+                        "stage_name": "READY_FOR_VISIT",
+                        "original_payment_id": str(p.id),
+                        "retained_amount": "0.00",
+                        "refund_amount": str(p.amount),
+                    }
+                ),
+                confirmed_at=now,
+            )
+            session.add(refund_record)
+
+    active_assignments = session.scalars(
+        select(RequestAssignment).where(
+            RequestAssignment.request_id == request_id,
+            RequestAssignment.is_active.is_(True),
+        )
+    ).all()
+    for assignment in active_assignments:
+        assignment.is_active = False
+        assignment.revoked_at = now
+        session.add(assignment)
+        _safe_add_notification(
+            session,
+            user_id=assignment.employee_id,
+            request_id=request_id,
+            event_type="request_cancelled",
+            title="Request cancelled by Centre Manager",
+            body=interaction.outcome_note,
+        )
+
+    service_request.cancelled_at = now
+    _perform_transition(
+        session,
+        service_request,
+        current_user,
+        "CANCELLED",
+        RequestAction.CANCEL,
+        note=interaction.outcome_note,
+        notification_event="request_cancelled",
+        notification_title="Request cancelled after missed visit",
+        notification_body=interaction.outcome_note,
+    )
+    log_audit(
+        session,
+        actor_id=current_user.id,
+        action="manager_cancel_missed_visit",
+        target_resource_type="ServiceRequest",
+        target_resource_id=str(service_request.id),
+        details={"interaction_id": str(interaction.id), "stage_reached": 3},
+    )
+    session.commit()
+    session.refresh(interaction)
+    return _serialize_interaction(session, interaction)
 
 
 @router.get("/{request_id}/messages", response_model=list[RequestMessageResponse])
@@ -1609,7 +2055,7 @@ def list_request_payments(
         if service_request.citizen_id != current_user.id:
             raise HTTPException(status_code=403, detail="Not authorized")
     elif current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.centre_id != service_request.selected_centre_id:
@@ -1703,7 +2149,7 @@ def _can_pay_for_request(current_user: User, service_request: ServiceRequest, se
     if current_user.role == "citizen":
         return service_request.citizen_id == current_user.id
     if current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         return bool(emp and emp.centre_id == service_request.selected_centre_id)
@@ -1966,7 +2412,7 @@ def accept_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee or not employee.is_available:
@@ -2073,7 +2519,7 @@ def _verify_request_access(user: Any, service_request: ServiceRequest, session: 
     if user.role == "centre_employee":
         if service_request.status == "DRAFT":
             raise HTTPException(status_code=403, detail="Staff cannot access draft requests")
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, EmployeeProfile
 
         employee = session.get(EmployeeProfile, user.id)
         if not employee or employee.approval_status != "APPROVED":
@@ -2122,7 +2568,7 @@ def _verify_document_access(user: Any, service_request: ServiceRequest, session:
 def _verify_active_assignment(user: Any, service_request: ServiceRequest, session: Any) -> None:
     from datetime import UTC, datetime
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, EmployeeProfile
 
     if user.role == "system_administrator":
         return
@@ -2547,7 +2993,7 @@ def complete_request(
         raise HTTPException(status_code=403, detail="Not authorized")
 
     if current_user.role == "centre_employee":
-        from app.models.profile import EmployeeProfile
+        from app.models.profile import CentreAdministrator, EmployeeProfile
 
         emp = session.get(EmployeeProfile, current_user.id)
         if not emp or emp.approval_status != "APPROVED":
@@ -2710,7 +3156,7 @@ def accept_and_start_review_request(
 
     from sqlalchemy import func
 
-    from app.models.profile import EmployeeProfile
+    from app.models.profile import CentreAdministrator, EmployeeProfile
 
     employee = session.get(EmployeeProfile, current_user.id)
     if not employee or not employee.is_available:
