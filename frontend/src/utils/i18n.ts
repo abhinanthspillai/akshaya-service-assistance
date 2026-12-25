@@ -89,6 +89,30 @@ export const VISIT_SLOT_TRANSLATIONS: Record<string, { en: string; ml: string }>
     en: 'Attach from Vault',
     ml: 'വോൾട്ടിൽ നിന്ന് ചേർക്കുക',
   },
+  'schemes.title': {
+    en: 'Scheme Directory & Eligibility',
+    ml: 'പദ്ധതി ഡയറക്ടറിയും യോഗ്യതാ പരിശോധനയും',
+  },
+  'schemes.guidanceOnly': {
+    en: 'Guidance only — this check never blocks submitting a service request.',
+    ml: 'മാർഗ്ഗനിർദ്ദേശം മാത്രം — ഇത് അപേക്ഷ സമർപ്പിക്കുന്നതിനെ തടയില്ല.',
+  },
+  'schemes.checkEligibility': {
+    en: 'Check Eligibility',
+    ml: 'യോഗ്യത പരിശോധിക്കുക',
+  },
+  'schemes.lastVerified': {
+    en: 'Last verified',
+    ml: 'അവസാനം പരിശോധിച്ചത്',
+  },
+  'schemes.officialSource': {
+    en: 'Official Source',
+    ml: 'ഔദ്യോഗിക ഉറവിടം',
+  },
+  'schemes.demoBadge': {
+    en: 'Demo Data',
+    ml: 'ഡെമോ ഡാറ്റ',
+  },
 };
 
 export function tVisit(key: string, lang: SupportedLang = 'en'): string {

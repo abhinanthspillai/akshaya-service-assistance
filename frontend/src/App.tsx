@@ -14,6 +14,8 @@ import { Support } from './pages/citizen/Support';
 import { TicketDetail } from './pages/citizen/TicketDetail';
 import { Profile } from './pages/citizen/Profile';
 import { FamilyVault } from './pages/citizen/FamilyVault';
+import { SchemeDirectory } from './pages/citizen/SchemeDirectory';
+import { SchemesAdmin } from './pages/admin/SchemesAdmin';
 import { EmployeeDashboard } from './pages/employee/EmployeeDashboard';
 import { EmployeeRequests } from './pages/employee/EmployeeRequests';
 import { RequestWorkspace } from './pages/employee/RequestWorkspace';
@@ -136,6 +138,7 @@ export default function App() {
  <Route path="/requests" element={<ProtectedRoute allowedRoles={['citizen']}><MyRequests /></ProtectedRoute>} />
  <Route path="/requests/:id" element={<ProtectedRoute allowedRoles={['citizen']}><RequestDetail /></ProtectedRoute>} />
  <Route path="/vault" element={<ProtectedRoute allowedRoles={['citizen']}><FamilyVault /></ProtectedRoute>} />
+ <Route path="/schemes" element={<ProtectedRoute allowedRoles={['citizen']}><SchemeDirectory /></ProtectedRoute>} />
  <Route path="/notifications" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><Notifications /></ProtectedRoute>} />
  <Route path="/support" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><Support /></ProtectedRoute>} />
  <Route path="/support/:id" element={<ProtectedRoute allowedRoles={['citizen', 'centre_employee']}><TicketDetail /></ProtectedRoute>} />
@@ -156,6 +159,7 @@ export default function App() {
  <Route path="/sysadmin/dashboard" element={<ProtectedRoute allowedRoles={['system_administrator']}><SysAdminDashboard /></ProtectedRoute>} />
  <Route path="/sysadmin/centres" element={<ProtectedRoute allowedRoles={['system_administrator']}><CentresManagement /></ProtectedRoute>} />
  <Route path="/sysadmin/services" element={<ProtectedRoute allowedRoles={['system_administrator']}><ServiceManagement /></ProtectedRoute>} />
+ <Route path="/sysadmin/schemes" element={<ProtectedRoute allowedRoles={['system_administrator']}><SchemesAdmin /></ProtectedRoute>} />
  <Route path="/sysadmin/support" element={<ProtectedRoute allowedRoles={['system_administrator', 'centre_administrator']}><SupportAdmin /></ProtectedRoute>} />
  <Route path="/sysadmin/audit" element={<ProtectedRoute allowedRoles={['system_administrator', 'centre_administrator']}><AuditLogs /></ProtectedRoute>} />
  </Routes>
