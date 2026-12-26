@@ -34,7 +34,7 @@ from app.models.service import (
 from app.models.user import User
 from seed_services import seed_services
 
-SEED_PASSWORD = "Password123!"
+SEED_PASSWORD = os.environ.get("SEED_PASSWORD", "Password123!")
 
 
 def verify_dev_environment() -> None:

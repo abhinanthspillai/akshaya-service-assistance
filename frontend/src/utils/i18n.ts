@@ -1340,6 +1340,10 @@ export const TRANSLATIONS: Record<string, { en: string; ml: string }> = {
     en: 'Failed to mark unable to proceed.',
     ml: 'മുന്നോട്ട് പോകാൻ കഴിയില്ലെന്ന് അടയാളപ്പെടുത്തുന്നതിൽ പരാജയപ്പെട്ടു.',
   },
+  'server.wakingUp': {
+    en: 'Server is waking up, retrying',
+    ml: 'സെർവർ ഉണർന്നുകൊണ്ടിരിക്കുന്നു, വീണ്ടും ശ്രമിക്കുന്നു',
+  },
 };
 
 export const VISIT_SLOT_TRANSLATIONS = TRANSLATIONS;
