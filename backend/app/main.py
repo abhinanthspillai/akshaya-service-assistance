@@ -1,16 +1,19 @@
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.api import api_router
 from app.core.config import get_settings
+from app.core.database import get_db
 from app.core.logging import configure_logging
 
 
@@ -106,7 +109,9 @@ def create_app() -> FastAPI:
         )
 
     @app.get("/health", response_model=HealthResponse)
-    def health() -> HealthResponse:
+    @app.get("/api/health", response_model=HealthResponse)
+    def health(db: Session = Depends(get_db)) -> HealthResponse:
+        db.execute(text("SELECT 1"))
         return HealthResponse(status="ok")
 
     return app

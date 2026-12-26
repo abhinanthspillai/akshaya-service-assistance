@@ -6,7 +6,97 @@ export const api = axios.create({
   baseURL: rawApiUrl
     ? (rawApiUrl.endsWith('/api/v1') ? rawApiUrl : `${rawApiUrl}/api/v1`)
     : '/api/v1',
+  timeout: 25_000,
 });
+
+export interface ServerWakeState {
+  waking: boolean;
+  attempt: number;
+  maxAttempts: number;
+}
+
+type WakeListener = (state: ServerWakeState) => void;
+
+const wakeListeners = new Set<WakeListener>();
+let wakeState: ServerWakeState = { waking: false, attempt: 0, maxAttempts: 3 };
+
+function setWakeState(next: ServerWakeState) {
+  wakeState = next;
+  wakeListeners.forEach((fn) => fn(wakeState));
+}
+
+export function getServerWakeState(): ServerWakeState {
+  return wakeState;
+}
+
+export function subscribeServerWakeState(listener: WakeListener): () => void {
+  wakeListeners.add(listener);
+  listener(wakeState);
+  return () => {
+    wakeListeners.delete(listener);
+  };
+}
+
+const MAX_COLD_START_RETRIES = 3;
+const RETRY_DELAYS_MS = [2000, 5000, 10000];
+
+function isTransientColdStartError(error: unknown): boolean {
+  const err = error as {
+    code?: string;
+    response?: { status?: number };
+  };
+  if (!err?.response) {
+    return true; // Network error or timeout
+  }
+  const status = err.response.status ?? 0;
+  return status === 502 || status === 503 || status === 504;
+}
+
+api.interceptors.response.use(
+  (response) => {
+    if (wakeState.waking) {
+      setWakeState({ waking: false, attempt: 0, maxAttempts: MAX_COLD_START_RETRIES });
+    }
+    return response;
+  },
+  async (error) => {
+    const config = (error?.config || {}) as {
+      __retryCount?: number;
+      __retryDelayMs?: number;
+      __disableColdRetry?: boolean;
+    };
+
+    if (config.__disableColdRetry || !isTransientColdStartError(error)) {
+      if (wakeState.waking) {
+        setWakeState({ waking: false, attempt: 0, maxAttempts: MAX_COLD_START_RETRIES });
+      }
+      return Promise.reject(error);
+    }
+
+    const retryCount = config.__retryCount ?? 0;
+    if (retryCount >= MAX_COLD_START_RETRIES) {
+      setWakeState({ waking: false, attempt: 0, maxAttempts: MAX_COLD_START_RETRIES });
+      return Promise.reject(error);
+    }
+
+    const nextAttempt = retryCount + 1;
+    config.__retryCount = nextAttempt;
+    setWakeState({
+      waking: true,
+      attempt: nextAttempt,
+      maxAttempts: MAX_COLD_START_RETRIES,
+    });
+
+    const delayMs =
+      typeof config.__retryDelayMs === 'number'
+        ? config.__retryDelayMs
+        : RETRY_DELAYS_MS[retryCount] ?? 10000;
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    return api.request(config as Parameters<typeof api.request>[0]);
+  }
+);
 
 // In-memory cache for GET requests to eliminate navigation buffer and make route switching instant
 interface CacheEntry {
