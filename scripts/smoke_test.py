@@ -60,21 +60,35 @@ def main() -> int:
     )
     parser.add_argument(
         "--citizen-email",
-        default=os.getenv("SMOKE_CITIZEN_EMAIL", "citizen.anand@test.com"),
+        default=os.getenv("SMOKE_CITIZEN_EMAIL", ""),
     )
     parser.add_argument(
         "--staff-email",
-        default=os.getenv("SMOKE_STAFF_EMAIL", "employee1.ernakulam@akshaya.test"),
+        default=os.getenv("SMOKE_STAFF_EMAIL", ""),
     )
     parser.add_argument(
         "--admin-email",
-        default=os.getenv("SMOKE_ADMIN_EMAIL", "admin.kaloor@akshaya.test"),
+        default=os.getenv("SMOKE_ADMIN_EMAIL", ""),
     )
     parser.add_argument(
         "--password",
-        default=os.getenv("SMOKE_DEMO_PASSWORD", "Sahaya@123"),
+        default=os.getenv("SMOKE_PASSWORD", ""),
     )
     args = parser.parse_args()
+
+    missing_env = [
+        name
+        for name, val in [
+            ("SMOKE_CITIZEN_EMAIL", args.citizen_email),
+            ("SMOKE_STAFF_EMAIL", args.staff_email),
+            ("SMOKE_ADMIN_EMAIL", args.admin_email),
+            ("SMOKE_PASSWORD", args.password),
+        ]
+        if not val
+    ]
+    if missing_env:
+        print(f"ERROR: Missing required environment variables: {', '.join(missing_env)}")
+        return 2
 
     if args.cold:
         print("Waiting 20 minutes (1200s) idle for cold-start measurement...")
@@ -142,7 +156,7 @@ def main() -> int:
             cookies = r_login.headers.get_list("set-cookie")
             cookie_info = _check_cookie_flags(cookies)
             print(
-                f"[3] Login {role_label} ({email}): status={r_login.status_code}, "
+                f"[3] Login {role_label}: status={r_login.status_code}, "
                 f"time={dt_l:.2f}s, cookie={cookie_info}"
             )
             if r_login.status_code == 200 and "application/json" in ctype:
@@ -151,7 +165,7 @@ def main() -> int:
                     citizen_token = tok
             else:
                 failures.append(
-                    f"Login failed for {role_label} ({email}): {r_login.status_code} {r_login.text[:120]}"
+                    f"Login failed for {role_label}: {r_login.status_code} {r_login.text[:120]}"
                 )
 
         # 4. Protected endpoint without token (401) and wrong-role call (403)
