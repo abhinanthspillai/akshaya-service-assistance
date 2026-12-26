@@ -5,9 +5,10 @@ import { api } from '../../lib/api';
 import { getRoleLandingPage } from '../../App';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { translateApiError } from '../../utils/i18n';
 
 export function LoginForm() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
  const [email, setEmail] = useState('');
  const [password, setPassword] = useState('');
  const [showPassword, setShowPassword] = useState(false);
@@ -45,14 +46,7 @@ export function LoginForm() {
  setError(t('err.backendUnavailable'));
  return;
  }
- const data = e.response.data;
- if (data && data.detail && typeof data.detail === 'string') {
- setError(data.detail);
- } else if (e.response.status === 401) {
- setError(t('err.invalidCredentials'));
- } else {
- setError(t('err.unexpectedRetry'));
- }
+ setError(translateApiError(error, 'err.unexpectedRetry', lang));
  } finally {
  setIsLoading(false);
  }

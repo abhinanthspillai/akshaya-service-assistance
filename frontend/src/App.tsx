@@ -33,6 +33,7 @@ import { CentresManagement } from './pages/admin/CentresManagement';
 import { ServiceManagement } from './pages/admin/ServiceManagement';
 import { PendingApproval } from './pages/auth/PendingApproval';
 import { LandingPage } from './pages/LandingPage';
+import { ServerWakeBanner } from './components/common/ServerWakeBanner';
 import { AboutPage } from './pages/AboutPage';
 import { Loader2 } from 'lucide-react';
 
@@ -123,8 +124,9 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
  return (
- <LanguageProvider>
- <AuthProvider>
+  <LanguageProvider>
+    <ServerWakeBanner />
+    <AuthProvider>
  <BrowserRouter>
  <Routes>
  <Route path="/login" element={<PublicOnlyRoute><AuthContainer /></PublicOnlyRoute>} />

@@ -325,3 +325,13 @@ def test_stable_error_codes_on_common_failures(client: TestClient, db_session: S
     r_409 = client.post("/api/v1/centres/", json=dup_payload, headers=h_sys)
     assert r_409.status_code == 409
     assert r_409.json()["error_code"] == "CONFLICT"
+
+
+def test_health_and_api_health_run_db_query(client: TestClient) -> None:
+    r1 = client.get("/health")
+    assert r1.status_code == 200
+    assert r1.json() == {"status": "ok"}
+
+    r2 = client.get("/api/health")
+    assert r2.status_code == 200
+    assert r2.json() == {"status": "ok"}
